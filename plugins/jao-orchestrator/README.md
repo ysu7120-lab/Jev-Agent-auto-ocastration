@@ -23,16 +23,16 @@ Everything fails open: a classifier error, a timeout or low confidence leaves th
 From a terminal session of Claude Code:
 
 ```
-/plugin install jao-orchestrator --marketplace ysu7120/Jev-Agent-auto-ocastration
+/plugin install jao-orchestrator --marketplace ysu7120-lab/Jev-Agent-auto-ocastration
 ```
 
 From a shell:
 
 ```
-claude plugin install jao-orchestrator --marketplace ysu7120/Jev-Agent-auto-ocastration
+claude plugin install jao-orchestrator --marketplace ysu7120-lab/Jev-Agent-auto-ocastration
 ```
 
-In the desktop app: click **+** next to the prompt box → **Plugins** → **Add marketplace** with `ysu7120/Jev-Agent-auto-ocastration` → **Add plugin**.
+In the desktop app: click **+** next to the prompt box → **Plugins** → **Add marketplace** with `ysu7120-lab/Jev-Agent-auto-ocastration` → **Add plugin**.
 
 For development, run from the folder: `claude --plugin-dir plugins/jao-orchestrator`, or put the absolute path in `CLAUDE_CODE_PLUGIN_DIRS` in the `env` block of `~/.claude/settings.json` for the desktop app. Needs Claude Code 2.1.330 or later (function hooks with `tool.call` rewrites of the Agent tool's `effort`).
 
