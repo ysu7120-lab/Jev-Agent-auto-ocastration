@@ -1,0 +1,143 @@
+# JAO Standard v0.1 — Jev Agent Auto-Orchestration (English summary)
+
+The normative text is the Korean [JAO-SPEC.md](JAO-SPEC.md); this is a faithful condensed version. The JSON files beside it (`intents.*.json`, `routing-policy.default.json`, `vectors.json`) are language-neutral and normative.
+
+## 0. Purpose
+
+Classify every request with Jev (TypeSafe's System One decision model: typed, calibrated answers in 70–500 ms, $0.042 per million input tokens) and decide **where** it runs, **who** takes it, on **which model tier** and at **what effort**, so that
+
+1. the most expensive model is not used for everything (token saving), and
+2. heavy reading and topic changes leave the main conversation (context protection); subagents hand back a summary only.
+
+The standard is harness-independent; `plugins/jao-orchestrator/` is the Claude Code reference implementation.
+
+## 1. Terms
+
+| Term | Meaning |
+|---|---|
+| main session | The loop the user talks to. Its model is never swapped mid-session (prompt cache). |
+| kind | The nature of the work, 8 classes (§3). Not the topic. |
+| depth | How much step-by-step reasoning is needed, 0–3. |
+| placement | `inline` (main handles it) · `delegate` (subagent, wait) · `background` (background subagent) · `session` (recommend a new session). |
+| role | `scout` · `worker` · `expert` · `writer`. |
+| tier | `fast` (haiku) · `balanced` (sonnet) · `deep` (opus) · `apex` (fable, off by default). |
+| effort | `low` · `medium` · `high` · `xhigh`. |
+| handback | What a subagent returns: at most 15 lines, paths rather than content. |
+
+## 2. Flow
+
+prompt → **[1] classify** (one Jev call, six parallel questions) → **[2] decide** (policy §5) → **[3] apply** (hidden hint to the model, main effort, model/effort on Agent calls) → **[4] handback** (≤ 15 lines). Every failure is fail-open: the request is left untouched. The router never blocks a turn.
+
+## 3. Classification
+
+State: `{ "request": "<prompt>", "recent": ["<previous request>", ...] }` — `recent` is the user's last 4 requests, newest first, 160 chars each; without it the `continuity` question is not sent. Everything every question must see goes in **state**, and instructions refer to `state.request` / `state.recent` by name.
+
+| id | type | asks | answer |
+|---|---|---|---|
+| `kind` | choice (8) | the nature of the work | `choice`, `confidence`, `probabilities` |
+| `depth` | score (4 levels) | reasoning needed | `score` 0–3, `confidence` |
+| `heavy` | noul | must read many files/documents | probability |
+| `risky` | noul | hard-to-reverse real change | probability |
+| `prose` | noul | deliverable is writing, not code | probability |
+| `continuity` | noul | same topic as the recent requests | probability (only with `recent`) |
+
+Kinds: `chat` (small talk) · `lookup` (one fact) · `edit` (local change to something that exists) · `build` (create a defined deliverable) · `analyze` (reason to a judgment) · `research` (broad reading across sources) · `plan` (decide direction) · `operate` (carry something out).
+
+Writing rule: describe options by the work to be done, never by topic; state the tie-break ("the nature that accounts for most of the work") in the instructions; give language-specific cue phrases as examples.
+
+Measured (2026-11-29, jev-1.14.0, 40 Korean prompts across dev, business, writing, personal): kind accuracy 40/40, mean confidence 0.98, 187 ms mean latency, ~930 input tokens per call. See `eval/report.ko.md`.
+
+## 4. Roster
+
+| role | does | default tier / effort | tools |
+|---|---|---|---|
+| `scout` | read-only exploration, research, lookup; returns a compressed brief | fast / low | read, search, web |
+| `worker` | well-specified implementation and edits; returns change summary + verification | balanced / medium | all |
+| `expert` | root-cause analysis, review, comparison; returns evidence + conclusion; never edits | deep / high | read, search, run |
+| `writer` | documents, reports, email, translation (Korean-first); saves the draft and returns the path | balanced / medium | read, write |
+
+The decision's model/effort override the role defaults at call time.
+
+## 5. Policy (decision procedure)
+
+Input: answers `A`, current `C = { mainEffort }`, policy `P`. Output: decision `D` or **none**.
+
+```
+1  no kind, or A.kindConf < P.thresholds.minKindConfidence (0.5) → none (fail-open)
+2  flags: heavy = A.heavy ≥ 0.7 ; risky = A.risky ≥ 0.7 ; prose = A.prose ≥ 0.7
+          offTopic = A.continuity present and < 0.3 ; deep = A.depth ≥ 2.5 ; shallow = A.depth ≤ 0.5
+3  base = P.kinds[kind]; placement/tier/role from base
+   effort = A.depthConf ≥ 0.5 ? effortByScore[floor(A.depth + 0.5)] : base.effort
+4  prose and base.proseRole → role = proseRole
+5  any flag in base.delegateWhen → placement = delegate
+6  offTopic: kind ∈ substantialKinds and !shallow → placement = session (role kept as fallback)
+             kind ∈ lightKinds → placement = delegate
+7  deep → tier one step up (capped at deep unless apexEnabled); shallow → one step down (floor fast)
+8  risky → tier = max(tier, deep); effort = max(effort, high); placement = inline; confirm = true
+9  base.neverDelegate → placement = inline
+   inline → role = null
+10 main effort: inline/session → target = effort, gate = A.depthConf
+                delegate/background → target = P.main.delegateEffort (medium), gate = A.kindConf
+                raise needs gate ≥ 0.3, lower needs gate ≥ 0.6; equal → no change; non-level current → no change
+11 subagent: model = P.tiers[tier], effort, agent = P.roles[role].agent
+```
+
+`floor(x + 0.5)`, not `round`: languages disagree on .5. A classifier without confidence (a harness's built-in one) yields an **advisory** decision: suggest and raise only, never lower or enforce.
+
+Default matrix:
+
+| kind | placement | delegates when | role | tier | effort |
+|---|---|---|---|---|---|
+| chat | inline | — | — | fast | low |
+| lookup | inline | heavy, offTopic | scout | fast | low |
+| edit | inline | heavy, offTopic, deep | worker (writer if prose) | balanced | low |
+| build | **delegate** | always | worker (writer if prose) | balanced | medium |
+| analyze | inline | heavy, offTopic | expert | deep | high |
+| research | **background** | always | scout | fast | low |
+| plan | inline | — (offTopic → session) | — | deep | xhigh |
+| operate | inline | never | — | balanced | medium (risky → deep/high + confirm) |
+
+An implementation is "JAO policy conformant" when it passes every case in `vectors.json`.
+
+## 6. Placement protocol
+
+**6.1 Hint (L1).** A hidden context block beside the prompt: a first line of labels and numbers only (`[JAO] kind=build(0.98) depth=2.0 heavy=0.29 risky=0.45 prose=0.10 continuity=0.91`), the placement with agent/model/effort, and guidance. Inline decisions get no hint unless `confirm`. Hints are recommendations; the model may decline with a one-line reason.
+
+**6.2 Brief (main → subagent).** Goal (one sentence) · context (only the facts needed; files as paths) · completion criteria · return format (≤ 15 lines: result / changes or evidence / verification / open items). Never the whole conversation.
+
+**6.3 Handback (subagent → main).** ≤ 15 lines, paths over content; the main model rewrites it in its own words and never pastes the subagent's reasoning into the main context.
+
+**6.4 `session`.** With a session tool (desktop app): offer a new session. Without: suggest a new terminal or `/clear` in one line and ask. If the user stays, delegate to the fallback role.
+
+## 7. Main-session protection rules
+
+1. Never swap the main model (effort only). 2. Reading happens outside (scout/expert). 3. Topic change → separate (session for substantial work, subagent for light work). 4. Risky execution stays in main, with confirmation, never auto-delegated. 5. Handback ≤ 15 lines.
+
+## 8. Conformance levels
+
+| level | name | requires |
+|---|---|---|
+| L0 | manual | the skill only; the model follows §4/§6 itself |
+| L1 | hint | Jev classification + §5 decision + §6.1 hint + decision log |
+| L2 | enforce | L1 + main effort + model/effort on Agent calls + roster agent definitions |
+| L3 | auto-delegate | L2 + the harness spawns the subagent itself and injects the handback (reserved; out of v0.1 scope) |
+
+The reference implementation is **L2**.
+
+## 9. Harness mapping (Claude Code)
+
+`prompt.submit` (classify via `$.http.fetch`, `recent` via `$.session.messages()`, hint via `context`) · `turn.step` (`effort`) · `tool.call` on `Agent` (`model`, `effort`) · `agent.spawn` (`model`) · plugin `agents/*.md` (roster) · `skills/jao/SKILL.md` (protocol) · `$.ui.status`/`$.ui.log`/`/jao`. No key → `$.model.classify` for kind only (advisory).
+
+Porting elsewhere needs: a pre-submit hook, a way to attach hidden instructions, model/effort on subagent creation, and optionally per-turn effort.
+
+## 10. Evaluation
+
+Kind accuracy and confusion matrix (`eval/run_eval.py` against `eval/prompts.<locale>.jsonl`), policy conformance (`--vectors` and `tests/policy.test.ts`), placement agreement, and operational metrics (main output tokens per session, delegations, hint overrides).
+
+## 11. Privacy and security
+
+At L1+ the prompt and the truncated recent requests go to the Jev backend. Use `contextWindow=0`, a self-hosted/gateway `baseUrl`, or L0 where that is unacceptable. Jev generates no text, so it cannot be prompt-injected into changing instructions; hints carry labels and numbers only, never user text. Keys live in the harness's secret settings, never in the repository.
+
+## 12. Versioning
+
+`0.1.0` (2026-11-29): 8 kinds, 6 questions, 4 roles, 22 vectors. Question ids, kind names and placement names change only with a MAJOR bump; thresholds and wording with a MINOR.
