@@ -1,0 +1,4 @@
+{
+  "description": "JAO router: classifies each prompt with Jev at prompt.submit and attaches a hidden routing hint; sets the main loop's effort at turn.step; sets model and effort on Agent tool calls and agent.spawn; registers /jao.",
+  "modules": ["./jao-orchestrator.ts"]
+}

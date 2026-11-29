@@ -1,0 +1,17 @@
+{
+  "name": "jao",
+  "owner": { "name": "ysu7120" },
+  "metadata": {
+    "description": "JAO — Jev Agent Auto-Orchestration: Korean-first, general-purpose intent routing that decides where each request runs, which model tier and what effort, to save tokens and protect the main session's context."
+  },
+  "plugins": [
+    {
+      "name": "jao-orchestrator",
+      "source": "./plugins/jao-orchestrator",
+      "description": "Reference implementation of the JAO standard (conformance L2): Jev classification on every prompt, hidden routing hints, main-loop effort routing, model/effort enforcement on subagents, a four-role roster and the /jao command.",
+      "version": "0.1.0",
+      "category": "productivity",
+      "keywords": ["routing", "orchestration", "jev", "korean", "subagents"]
+    }
+  ]
+}

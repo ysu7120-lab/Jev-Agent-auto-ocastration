@@ -1,0 +1,149 @@
+/**
+ * JAO shared types. These mirror the standard's JSON files under `spec/`:
+ * `intents.*.json` (IntentSet), `routing-policy.default.json` (Policy) and
+ * `vectors.json` (Vector). `generated.ts` is produced from those files by
+ * `tools/sync_intents.py` and typed against this module.
+ */
+
+export type Locale = 'ko' | 'en'
+
+/** The nature of the work a request needs (JAO-SPEC §3.3). */
+export type Kind = 'chat' | 'lookup' | 'edit' | 'build' | 'analyze' | 'research' | 'plan' | 'operate'
+
+/** Model tiers, cheapest first. `apex` is off unless the policy enables it. */
+export type Tier = 'fast' | 'balanced' | 'deep' | 'apex'
+
+/** Reasoning levels the router may ask for. `max` is never requested by the router. */
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh'
+
+/** Where the work runs (JAO-SPEC §1). */
+export type Placement = 'inline' | 'delegate' | 'background' | 'session'
+
+/** The subagent roster (JAO-SPEC §4). */
+export type Role = 'scout' | 'worker' | 'expert' | 'writer'
+
+/** Named conditions a kind rule may delegate on. */
+export type Flag = 'heavy' | 'offTopic' | 'deep'
+
+/** What the classifier answered, normalised. `null` means the question was not asked or not answered. */
+export interface Answers {
+  kind: string | null
+  /** Jev's calibrated confidence in `kind`; null from a backend that reports none. */
+  kindConf: number | null
+  /** 0..3 along the depth rubric. */
+  depth: number | null
+  depthConf: number | null
+  heavy: number | null
+  risky: number | null
+  prose: number | null
+  /** P(same topic as the recent requests); null when no recent context was sent. */
+  continuity: number | null
+  probabilities?: Record<string, number>
+}
+
+export interface KindRule {
+  placement: Placement
+  tier: Tier
+  effort: Effort
+  role: Role | null
+  delegateWhen: readonly Flag[]
+  proseRole?: Role
+  neverDelegate?: boolean
+}
+
+export interface Thresholds {
+  minKindConfidence: number
+  minDepthConfidence: number
+  minUpgradeConfidence: number
+  minDowngradeConfidence: number
+  heavy: number
+  risky: number
+  prose: number
+  offTopic: number
+  depthUp: number
+  depthDown: number
+}
+
+export interface RoleSpec {
+  agent: string
+  purpose: string
+  defaultTier: Tier
+  defaultEffort: Effort
+}
+
+export interface Policy {
+  version: string
+  tiers: Record<Tier, string>
+  tierOrder: readonly Tier[]
+  apexEnabled: boolean
+  effortOrder: readonly Effort[]
+  thresholds: Thresholds
+  kinds: Record<Kind, KindRule>
+  modifiers: {
+    depth: { effortByScore: readonly Effort[] }
+    risky: { tier: Tier; minEffort: Effort; placement: Placement; confirm: boolean }
+    offTopic: {
+      substantialKinds: readonly Kind[]
+      substantialPlacement: Placement
+      lightKinds: readonly Kind[]
+      lightPlacement: Placement
+    }
+  }
+  main: { routeEffort: boolean; routeModel: boolean; delegateEffort: Effort }
+  roles: Record<Role, RoleSpec>
+  handback: { maxLines: number; preferPathsOverContent: boolean }
+}
+
+export interface Flags {
+  heavy: boolean
+  risky: boolean
+  prose: boolean
+  offTopic: boolean
+  deep: boolean
+  shallow: boolean
+}
+
+/** The routing decision for one request (JAO-SPEC §5). */
+export interface Decision {
+  kind: Kind
+  kindConf: number | null
+  /** True when the classifier reported no confidence: suggest and raise only, never lower or enforce. */
+  advisory: boolean
+  depth: number | null
+  depthConf: number | null
+  flags: Flags
+  placement: Placement
+  /** The roster role to delegate to; null for inline work. */
+  role: Role | null
+  /** The agent type to spawn (`jao-orchestrator:worker`), or null. */
+  agent: string | null
+  tier: Tier
+  /** The model alias for `tier` under the policy's tier map. */
+  model: string
+  effort: Effort
+  /** Ask the user before carrying it out (risky execution). */
+  confirm: boolean
+  raw: Answers
+}
+
+export interface JevQuestion {
+  type: 'choice' | 'score' | 'noul'
+  instructions: string
+  criteria?: Record<string, string> | readonly string[]
+  /** State keys that must be present for the question to be sent. */
+  requires_state?: readonly string[]
+}
+
+export interface IntentSet {
+  version: string
+  locale: Locale
+  jev_model: string
+  questions: Record<string, JevQuestion>
+}
+
+export interface Vector {
+  id: string
+  answers: Answers
+  current: { mainEffort?: string }
+  expect: Record<string, unknown>
+}

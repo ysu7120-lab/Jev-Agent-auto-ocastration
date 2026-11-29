@@ -1,0 +1,114 @@
+{
+  "name": "jao-orchestrator",
+  "version": "0.1.0",
+  "description": "JAO (Jev Agent Auto-Orchestration) reference implementation. Classifies every prompt with TypeSafe's Jev decision model — kind of work, reasoning depth, reading load, risk, prose vs code, topic continuity — and decides where it runs (main loop, a roster subagent, a background subagent, or a new session), on which model tier and at what effort. Korean-first question set with an English set; protects the main session's context by delegating heavy and off-topic work and capping what comes back.",
+  "author": { "name": "Jev-Agent-auto-ocastration contributors" },
+  "homepage": "https://github.com/ysu7120/Jev-Agent-auto-ocastration",
+  "license": "MIT",
+  "keywords": ["mod", "function-hooks", "routing", "orchestration", "jev", "typesafe", "korean", "productivity"],
+  "userConfig": {
+    "typesafeApiKey": {
+      "type": "string",
+      "title": "TypeSafe API key",
+      "description": "Key for api.typesafe.ai. Without it the engine's built-in classifier is used: kind only, no confidence, so the router only suggests and raises, never lowers or enforces.",
+      "default": "",
+      "sensitive": true
+    },
+    "provider": {
+      "type": "string",
+      "title": "Classifier backend",
+      "description": "auto uses TypeSafe when its key is set, else the built-in classifier",
+      "default": "auto",
+      "options": ["auto", "typesafe", "builtin"]
+    },
+    "typesafeBaseUrl": {
+      "type": "string",
+      "title": "TypeSafe base URL",
+      "description": "Base URL of a Jev-compatible API; empty uses https://api.typesafe.ai",
+      "default": ""
+    },
+    "typesafeModel": {
+      "type": "string",
+      "title": "Jev model",
+      "description": "jev-latest, jev-preview, or a versioned id such as jev-1.14.0 for stable results",
+      "default": ""
+    },
+    "locale": {
+      "type": "string",
+      "title": "Question set and hint language",
+      "description": "Which intent question set Jev reads and which language the hidden hints to the model are written in",
+      "default": "ko",
+      "options": ["ko", "en"]
+    },
+    "fastModel": { "type": "string", "title": "fast tier", "description": "Model alias or id for the fast tier (chat, lookup, research scouting)", "default": "haiku" },
+    "balancedModel": { "type": "string", "title": "balanced tier", "description": "Model alias or id for the balanced tier (build, edit, writing)", "default": "sonnet" },
+    "deepModel": { "type": "string", "title": "deep tier", "description": "Model alias or id for the deep tier (analyze, plan, risky execution)", "default": "opus" },
+    "apexModel": { "type": "string", "title": "apex tier", "description": "Model alias or id for the apex tier; only used when apexEnabled is on", "default": "fable" },
+    "apexEnabled": {
+      "type": "boolean",
+      "title": "Allow the apex tier",
+      "description": "Let depth ≥ 2.5 lift a decision above deep to the apex model. Off by default: on subscription plans the apex model may bill against extra-usage credit.",
+      "default": false
+    },
+    "routeMainEffort": {
+      "type": "boolean",
+      "title": "Route the main loop's effort",
+      "description": "Lower the main conversation's effort on light turns and delegation turns, raise it on deep ones (asymmetric confidence bars)",
+      "default": true
+    },
+    "routeMainModel": {
+      "type": "boolean",
+      "title": "Route the main loop's model",
+      "description": "Change the main conversation's model on inline turns. Off by default: switching models mid-session invalidates the prompt cache, which can cost more than it saves.",
+      "default": false
+    },
+    "routeSubagents": {
+      "type": "boolean",
+      "title": "Route subagents",
+      "description": "Set model and effort on Agent tool calls: the turn's decision for roster agents, a fresh classification of the task for any other agent",
+      "default": true
+    },
+    "enforceRoster": {
+      "type": "boolean",
+      "title": "Enforce the decision on roster agents",
+      "description": "On jao-orchestrator:* agents, replace a model or effort the main model chose with the decision's. Off fills in only what was left out.",
+      "default": true
+    },
+    "injectHints": {
+      "type": "boolean",
+      "title": "Attach routing hints",
+      "description": "Attach a hidden context block telling the main model to delegate (or to confirm a risky action). This is how placement decisions reach the model.",
+      "default": true
+    },
+    "hintInline": {
+      "type": "boolean",
+      "title": "Hint on inline turns too",
+      "description": "Also attach a one-line hint when the decision is to handle the request inline (costs a few tokens per turn)",
+      "default": false
+    },
+    "contextWindow": {
+      "type": "number",
+      "title": "Recent requests sent for topic continuity",
+      "description": "How many of the user's previous requests (each cut to 160 characters) accompany the prompt so Jev can judge whether the topic changed. 0 sends none and disables the continuity question.",
+      "default": 4
+    },
+    "minKindConfidence": {
+      "type": "number",
+      "title": "Minimum kind confidence",
+      "description": "Below this confidence in the kind of work, the request is left alone",
+      "default": 0.5
+    },
+    "timeoutMs": {
+      "type": "number",
+      "title": "Latency budget (ms)",
+      "description": "How long to wait for a classification before letting the request through unchanged",
+      "default": 1200
+    },
+    "logDecisions": {
+      "type": "boolean",
+      "title": "Log decisions",
+      "description": "Write each classification and routing outcome to the transcript and the status line",
+      "default": true
+    }
+  }
+}

@@ -1,0 +1,25 @@
+# secrets — never commit a TypeSafe or Anthropic key
+.env
+.env.*
+!.env.example
+
+# engine-written type declarations beside a loaded mod
+plugins/*/.claude-plugin/types/
+
+# python
+__pycache__/
+*.pyc
+
+# node / typescript tooling used only for type-checking
+node_modules/
+*.tsbuildinfo
+
+# os / editor
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.log
+
+# local eval outputs (keep the committed report.*.md examples; ignore scratch runs)
+eval/out/
