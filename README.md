@@ -59,10 +59,10 @@ JAO 는 요청을 **보내기 전에 200 ms 안에 분류** 하고, 가벼운 �
 터미널 세션에서:
 
 ```
-/plugin install jao-orchestrator --marketplace ysu7120/Jev-Agent-auto-ocastration
+/plugin install jao-orchestrator --marketplace ysu7120-lab/Jev-Agent-auto-ocastration
 ```
 
-데스크톱 앱: 프롬프트 옆 **+** → **Plugins** → **Add marketplace** 에 `ysu7120/Jev-Agent-auto-ocastration` → **Add plugin**.
+데스크톱 앱: 프롬프트 옆 **+** → **Plugins** → **Add marketplace** 에 `ysu7120-lab/Jev-Agent-auto-ocastration` → **Add plugin**.
 개발 중이라면 `claude --plugin-dir plugins/jao-orchestrator`.
 
 설정은 `~/.claude/settings.json` 의 `pluginConfigs` 에 둡니다(마켓플레이스 설치 시 키는 `jao-orchestrator@jao`, `--plugin-dir` 는 `jao-orchestrator`):
@@ -125,4 +125,4 @@ MIT. 분류 백엔드 [Jev](https://typesafe.ai/blog/introducing-system-one-mode
 
 Compared with the existing `jev-model-router` (which picks only model and effort with coding-shaped criteria), JAO adds placement and context protection, a general-purpose Korean-first taxonomy with an English set, a four-role roster, subagent effort enforcement, 22 conformance vectors and a live eval harness. On 40 Korean prompts across dev, business, writing and personal domains, Jev classified 40/40 kinds correctly with mean confidence 0.98.
 
-Install: `/plugin install jao-orchestrator --marketplace ysu7120/Jev-Agent-auto-ocastration`, then set `typesafeApiKey` under `pluginConfigs["jao-orchestrator@jao"]` (set `locale` to `en` for the English question set). Spec: [spec/JAO-SPEC.en.md](spec/JAO-SPEC.en.md).
+Install: `/plugin install jao-orchestrator --marketplace ysu7120-lab/Jev-Agent-auto-ocastration`, then set `typesafeApiKey` under `pluginConfigs["jao-orchestrator@jao"]` (set `locale` to `en` for the English question set). Spec: [spec/JAO-SPEC.en.md](spec/JAO-SPEC.en.md).
