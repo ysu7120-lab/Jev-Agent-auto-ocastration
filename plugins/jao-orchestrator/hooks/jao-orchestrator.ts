@@ -67,7 +67,10 @@ function asAgentModel(model: string): AgentModel | undefined {
 }
 
 interface Config {
+  /** Resolved backend; `resolveBackend` may lift `builtin` to `typesafe` from the environment. */
   provider: 'typesafe' | 'builtin'
+  /** The `provider` option as given: `auto`, `typesafe` or `builtin`. */
+  forced: string
   apiKey: string
   url: string
   jevModel: string
@@ -89,6 +92,8 @@ interface Config {
 interface State {
   /** Read from $.store once per process; /jao on|off writes both. */
   enabled: boolean | null
+  /** Whether TYPESAFE_API_KEY has been looked up in the environment. */
+  envChecked: boolean
   announced: boolean
   turnDecision: Decision | null
   appliedTurnId: string | undefined
@@ -131,6 +136,7 @@ function readConfig(options: Record<string, unknown>): Config {
 
   return {
     provider,
+    forced,
     apiKey,
     url: endpoint(text('typesafeBaseUrl', DEFAULT_BASE_URL)),
     jevModel: text('typesafeModel', DEFAULT_MODEL),
@@ -157,6 +163,27 @@ async function isEnabled($: EngineInterface, state: State): Promise<boolean> {
   return state.enabled
 }
 
+/**
+ * With no `typesafeApiKey` option and `provider` not forced to `builtin`, the
+ * TYPESAFE_API_KEY environment variable stands in, once per process. A key
+ * the user already exports for other Jev tooling then needs no copying into
+ * settings.
+ */
+async function resolveBackend($: EngineInterface, config: Config, state: State): Promise<void> {
+  if (state.envChecked) return
+  state.envChecked = true
+  if (config.provider !== 'builtin' || config.forced === 'builtin') return
+  try {
+    const key = (await $.env.get('TYPESAFE_API_KEY'))?.trim()
+    if (key) {
+      config.apiKey = key
+      config.provider = 'typesafe'
+    }
+  } catch {
+    // no environment access: stay on the built-in classifier
+  }
+}
+
 /** Said once, the first time a hook runs: a router that loaded and one that never loaded are otherwise told apart only by silence. */
 function announce($: EngineInterface, config: Config, state: State): void {
   if (state.announced) return
@@ -179,9 +206,11 @@ function announce($: EngineInterface, config: Config, state: State): void {
 async function classify(
   $: EngineInterface,
   config: Config,
+  state: State,
   request: string,
   recent: readonly string[],
 ): Promise<Answers | null> {
+  await resolveBackend($, config, state)
   if (config.provider === 'typesafe') {
     try {
       const response = await Promise.race([
@@ -247,6 +276,7 @@ export const register: Register = (on, options) => {
   const pending = pendingDecisions()
   const state: State = {
     enabled: null,
+    envChecked: false,
     announced: false,
     turnDecision: null,
     appliedTurnId: undefined,
@@ -266,6 +296,7 @@ export const register: Register = (on, options) => {
     } catch {
       // an engine without command registration still routes
     }
+    await resolveBackend($, config, state)
     announce($, config, state)
     return next(e)
   })
@@ -285,6 +316,7 @@ export const register: Register = (on, options) => {
 
   // --- classify the prompt, decide, hint ----------------------------------
   on('prompt.submit', async ($, e, next) => {
+    await resolveBackend($, config, state)
     announce($, config, state)
     if (!(await isEnabled($, state))) return next(e)
     // A slash command runs its own skill; a meta delivery is not the user's
@@ -297,7 +329,7 @@ export const register: Register = (on, options) => {
 
     const startedAt = await $.clock.now()
     const recent = await readRecent($, config)
-    const answers = await classify($, config, e.text, recent)
+    const answers = await classify($, config, state, e.text, recent)
     const decision = answers ? decide(answers, config.policy) : null
     const ms = (await $.clock.now()) - startedAt
 
@@ -371,7 +403,7 @@ export const register: Register = (on, options) => {
     // out. An explicit model or effort from the caller is respected.
     if (e.model && e.effort) return next(e)
     const startedAt = await $.clock.now()
-    const answers = await classify($, config, e.prompt, [])
+    const answers = await classify($, config, state, e.prompt, [])
     const decision = answers ? decide(answers, config.policy) : null
     if (!decision || decision.advisory) {
       if (config.logDecisions && decision?.advisory) {
@@ -407,7 +439,7 @@ export const register: Register = (on, options) => {
       return next(e)
     }
     if (e.model) return next(e)
-    const answers = await classify($, config, e.prompt, [])
+    const answers = await classify($, config, state, e.prompt, [])
     const decision = answers ? decide(answers, config.policy) : null
     if (!decision || decision.advisory) return next(e)
     if (config.logDecisions) $.ui.log(`${TAG} ${e.subagentType} → ${decision.model} (${decision.kind})`)

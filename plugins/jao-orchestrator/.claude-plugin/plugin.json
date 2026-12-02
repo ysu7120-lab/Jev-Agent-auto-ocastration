@@ -10,7 +10,7 @@
     "typesafeApiKey": {
       "type": "string",
       "title": "TypeSafe API key",
-      "description": "Key for api.typesafe.ai. Without it the engine's built-in classifier is used: kind only, no confidence, so the router only suggests and raises, never lowers or enforces.",
+      "description": "Key for api.typesafe.ai. Left empty, the TYPESAFE_API_KEY environment variable is used when set. Without either, the engine's built-in classifier is used: kind only, no confidence, so the router only suggests and raises, never lowers or enforces.",
       "default": "",
       "sensitive": true
     },

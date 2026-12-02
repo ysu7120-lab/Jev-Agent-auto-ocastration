@@ -38,7 +38,7 @@ For development, run from the folder: `claude --plugin-dir plugins/jao-orchestra
 
 ## Configure
 
-Options live under `pluginConfigs` in `~/.claude/settings.json`, keyed by the plugin id: `jao-orchestrator@jao` when installed from this marketplace, `jao-orchestrator` with `--plugin-dir`. The TypeSafe key is the only thing you must set; without it the engine's built-in classifier is used and the router only suggests and raises, never lowers or enforces.
+Options live under `pluginConfigs` in `~/.claude/settings.json`, keyed by the plugin id: `jao-orchestrator@jao` when installed from this marketplace, `jao-orchestrator` with `--plugin-dir`. The TypeSafe key is the only thing you must set, either as `typesafeApiKey` here or as the `TYPESAFE_API_KEY` environment variable; without it the engine's built-in classifier is used and the router only suggests and raises, never lowers or enforces.
 
 ```json
 {
@@ -54,7 +54,7 @@ Options live under `pluginConfigs` in `~/.claude/settings.json`, keyed by the pl
 
 | Option | Default | Meaning |
 |---|---|---|
-| `typesafeApiKey` | — | Key for api.typesafe.ai (sensitive) |
+| `typesafeApiKey` | — | Key for api.typesafe.ai (sensitive); empty falls back to the `TYPESAFE_API_KEY` environment variable |
 | `provider` | `auto` | `auto` · `typesafe` · `builtin` |
 | `typesafeBaseUrl` / `typesafeModel` | api.typesafe.ai / `jev-latest` | A Jev-compatible endpoint; pin `jev-1.14.0` for stable results |
 | `locale` | `ko` | Question set and hint language (`ko` or `en`) |
