@@ -78,7 +78,7 @@ JAO 는 요청을 **보내기 전에 200 ms 안에 분류** 하고, 가벼운 �
 }
 ```
 
-TypeSafe 키가 없으면 Claude Code 내장 분류기로 동작하되 **권고와 상향만** 합니다(신뢰도가 없어 하향·강제는 하지 않음). 전체 옵션은 [플러그인 README](plugins/jao-orchestrator/README.md).
+키는 `typesafeApiKey` 대신 환경 변수 `TYPESAFE_API_KEY` 로 줘도 됩니다. TypeSafe 키가 없으면 Claude Code 내장 분류기로 동작하되 **권고와 상향만** 합니다(신뢰도가 없어 하향·강제는 하지 않음). 전체 옵션은 [플러그인 README](plugins/jao-orchestrator/README.md).
 
 세션 안에서 `/jao status` · `/jao last` · `/jao off`.
 
