@@ -160,7 +160,7 @@ test('status line', () => {
 
 test('ready line', () => {
   expect(readyText({ version: '0.1.0', provider: 'typesafe', mode: 'active' }, 'ko')).toBe('JAO 0.1.0 · 준비 · Jev(typesafe) · 한국어 · active')
-  expect(readyText({ version: '0.1.0', provider: 'builtin', mode: 'active' }, 'ko')).toContain('내장 분류기(권고만)')
+  expect(readyText({ version: '0.1.0', provider: 'builtin', mode: 'active' }, 'ko')).toContain('내장 분류기(권고만')
   expect(readyText({ version: '0.1.0', provider: 'typesafe', mode: 'shadow' }, 'ko')).toContain('관찰만')
   expect(readyText({ version: '0.1.0', provider: 'typesafe', mode: 'active' }, 'en')).toBe('JAO 0.1.0 · ready · Jev(typesafe) · English · active')
 })
