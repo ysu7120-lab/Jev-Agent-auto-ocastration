@@ -150,8 +150,8 @@ export function readyText(summary: ReadySummary, locale: Locale): string {
     summary.provider === 'typesafe'
       ? 'Jev(typesafe)'
       : ko
-        ? '내장 분류기(권고만)'
-        : 'built-in classifier (advice only)'
+        ? '내장 분류기(권고만 · TypeSafe 키 없음)'
+        : 'built-in classifier (advice only · no TypeSafe key)'
   const mode =
     summary.mode === 'shadow' ? (ko ? '관찰만' : 'observe only') : summary.mode === 'off' ? (ko ? '꺼짐' : 'off') : 'active'
   return `JAO ${summary.version} · ${ko ? '준비' : 'ready'} · ${backend} · ${ko ? '한국어' : 'English'} · ${mode}`
