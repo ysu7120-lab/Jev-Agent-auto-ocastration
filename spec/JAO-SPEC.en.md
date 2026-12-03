@@ -51,10 +51,12 @@ Measured (2026-11-29, jev-1.14.0, 40 Korean prompts across dev, business, writin
 
 | role | does | default tier / effort | tools |
 |---|---|---|---|
-| `scout` | read-only exploration, research, lookup; returns a compressed brief | fast / low | read, search, web |
+| `scout` | read-only exploration, research, lookup; returns a compressed brief | fast / low | read, search, web, MCP connectors (no file writes or outbound sends) |
 | `worker` | well-specified implementation and edits; returns change summary + verification | balanced / medium | all |
-| `expert` | root-cause analysis, review, comparison; returns evidence + conclusion; never edits | deep / high | read, search, run |
-| `writer` | documents, reports, email, translation (Korean-first); saves the draft and returns the path | balanced / medium | read, write |
+| `expert` | root-cause analysis, review, comparison; returns evidence + conclusion; never edits | deep / high | read, search, run, MCP connectors (no file changes or outbound sends) |
+| `writer` | documents, reports, email, translation (Korean-first); saves the draft and returns the path | balanced / medium | read, write, MCP document tools (no shell, no outbound sends) |
+
+The four roles are defaults: the policy's `roles` map defines the set, and a domain pack adds roles there and points to them from `kinds.<k>.role` / `roleWhen`. Step 4 tries `roleWhen` in the order prose → heavy → deep → offTopic and applies only the first that is true; a role missing from `roles` yields role = null, agent = null, and a delegate/background placement drops to inline (nobody to delegate to means no delegation, never a substitute role). The hook treats every agent named in `roles` as roster. Roster agents inherit MCP connector tools; read-only is kept by denying file tools plus a prompt rule against outbound sends (D-007).
 
 The decision's model/effort override the role defaults at call time.
 
@@ -68,7 +70,7 @@ Input: answers `A`, current `C = { mainEffort }`, policy `P`. Output: decision `
           offTopic = A.continuity present and < 0.3 ; deep = A.depth ≥ 2.5 ; shallow = A.depth ≤ 0.5
 3  base = P.kinds[kind]; placement/tier/role from base
    effort = A.depthConf ≥ 0.5 ? effortByScore[floor(A.depth + 0.5)] : base.effort
-4  prose and base.proseRole → role = proseRole
+4  first true of prose → heavy → deep → offTopic that base.roleWhen names → role (legacy proseRole = roleWhen.prose)
 5  any flag in base.delegateWhen → placement = delegate
 6  offTopic: kind ∈ substantialKinds and !shallow → placement = session (role kept as fallback)
              kind ∈ lightKinds → placement = delegate

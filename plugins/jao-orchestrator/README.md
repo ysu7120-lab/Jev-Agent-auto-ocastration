@@ -16,7 +16,7 @@ Claude Code mod that routes every request by **intent**, not by model name: it a
 
 **Modes** (`mode`): `active` applies decisions; `shadow` classifies, logs and records every decision but changes nothing, so you can measure the router before trusting it; `off` does nothing. **Ledger** (`recordStats`): one JSONL line per classification under `<config root>/jao/stats.jsonl` with the question-set hash, policy version, prompt hash and length (never the text), the answers, the decision and whether a hint was attached; `/jao stats` summarises it. **Safeguards**: after `breakerLimit` consecutive classifier failures the router stops calling it for the session (`/jao on` resets); at most `maxSubagentRoutesPerTurn` non-roster Agent calls are reclassified per turn; a resumed agent keeps its model; the main model is never swapped.
 
-Ships four roster agents (`scout` haiku/low, `worker` sonnet/medium, `expert` opus/high, `writer` sonnet/medium for Korean writing) and the `jao` skill, which teaches the main model the delegation brief and hand-back protocol.
+Ships four roster agents (`scout` haiku/low, `worker` sonnet/medium, `expert` opus/high, `writer` sonnet/medium for Korean writing) and the `jao` skill, which teaches the main model the delegation brief and hand-back protocol. The four roles are defaults: the policy's `roles` map defines the set (`roleWhen` picks a role by condition). Roster agents inherit MCP connector tools; `scout` and `expert` may not write files and `writer` has no shell, and all are told never to send, post or order through a connector (D-007).
 
 Everything fails open: a classifier error, a timeout or low confidence leaves the request untouched. The router never blocks a turn.
 

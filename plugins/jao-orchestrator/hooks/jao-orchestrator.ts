@@ -527,7 +527,10 @@ export const register: Register = (on, options) => {
     const type = e.subagent_type ?? ''
     const turn = state.turnDecision
 
-    if (type.startsWith(ROSTER_PREFIX) && turn && turn.role && !turn.advisory) {
+    // Roster = the agents the policy's roles name (a domain pack may add its
+    // own), plus anything under this plugin's prefix.
+    const roster = type.startsWith(ROSTER_PREFIX) || Object.values(config.policy.roles).some((r) => r.agent === type)
+    if (roster && turn && turn.role && !turn.advisory) {
       // The main model took the hint: pin the decision's model and effort on
       // the roster agent. With enforceRoster off, only fill what was left out.
       const model = asAgentModel(turn.model)

@@ -135,10 +135,12 @@ claude-code-templates 의 `jev-model-router`(v0.4.2)는 Jev 로 **모델 티어�
 
 | 역할 | 하는 일 | 기본 티어 / effort | 도구 |
 |---|---|---|---|
-| `scout` | 읽기 전용 탐색·조사·조회. 압축 브리프 반환 | fast(haiku) / low | 읽기·검색·웹 |
+| `scout` | 읽기 전용 탐색·조사·조회. 압축 브리프 반환 | fast(haiku) / low | 읽기·검색·웹·MCP 커넥터(파일 쓰기·외부 발송 금지) |
 | `worker` | 명세가 분명한 구현·편집. 변경 요약 + 검증 결과 반환 | balanced(sonnet) / medium | 전체 |
-| `expert` | 원인 분석·리뷰·비교 검토. 근거 + 결론 반환 | deep(opus) / high | 읽기·검색·실행(변경 금지) |
-| `writer` | 한국어 문서·보고서·이메일·번역 작성. 원고를 파일로 저장, 경로 반환 | balanced(sonnet) / medium | 읽기·쓰기 |
+| `expert` | 원인 분석·리뷰·비교 검토. 근거 + 결론 반환 | deep(opus) / high | 읽기·검색·실행·MCP 커넥터(파일 변경·외부 발송 금지) |
+| `writer` | 한국어 문서·보고서·이메일·번역 작성. 원고를 파일로 저장, 경로 반환 | balanced(sonnet) / medium | 읽기·쓰기·MCP 문서 도구(셸 금지, 외부 발송 금지) |
+
+위 네 역할은 **기본값** 이며, 역할 집합은 정책의 `roles` 맵이 정한다. 도메인 팩은 `roles` 에 역할을 추가하고 `kinds.<k>.role` / `roleWhen` 으로 가리킨다. 로스터 에이전트는 MCP 커넥터 도구를 상속한다(허용 목록 방식이면 커넥터 뒤의 자료를 못 읽는다). 읽기 전용은 파일 도구 금지와 프롬프트의 외부 발송 금지로 유지한다(D-007).
 
 역할의 모델·effort 는 **기본값** 이다. 라우터 결정이 있으면 호출 시점에 결정값이 우선한다(§6).
 참조 구현의 정의 파일: `plugins/jao-orchestrator/agents/*.md`.
@@ -161,7 +163,8 @@ claude-code-templates 의 `jev-model-router`(v0.4.2)는 Jev 로 **모델 티어�
 3  base = P.kinds[kind]
      placement = base.placement ; tier = base.tier ; role = base.role
      effort = A.depthConf ≥ 0.5 ? effortByScore[floor(A.depth + 0.5)] : base.effort
-4  prose 이고 base.proseRole 이 있으면 role = base.proseRole           (글이면 writer)
+4  base.roleWhen 을 prose → heavy → deep → offTopic 순으로 보고, 플래그가 참이고 항목이 있는 **첫 하나만** role 로 쓴다
+     (예: roleWhen.prose = writer. 구 `proseRole` 은 roleWhen.prose 로 읽는다)
 5  base.delegateWhen 의 플래그 중 하나라도 참이면 placement = delegate
 6  offTopic 이면:
      kind ∈ substantialKinds 이고 !shallow → placement = session (role 은 유지: 사용자가 여기서 하길 원할 때의 위임 대상)
@@ -175,6 +178,8 @@ claude-code-templates 의 `jev-model-router`(v0.4.2)는 Jev 로 **모델 티어�
      현재보다 올리는 변경은 신뢰도 ≥ 0.3, 내리는 변경은 ≥ 0.6 일 때만. 같으면 변경 없음(null).
      effort 가 비교 불가(숫자·없음)면 변경 없음.
 11 서브에이전트: model = P.tiers[tier], effort = effort, agent = P.roles[role].agent
+     role 이 P.roles 에 없으면 role = null, agent = null 이고, placement 가 delegate/background 였으면 inline 으로 내린다
+     (위임 대상이 없으면 위임하지 않는다. 다른 역할로 대체하지 않는다. 로그에 unknown role)
 ```
 
 `floor(x + 0.5)` 를 쓰는 이유: 언어마다 `round` 의 .5 처리가 달라서(Python 은 짝수 반올림) 구현 간 결과가 갈린다.

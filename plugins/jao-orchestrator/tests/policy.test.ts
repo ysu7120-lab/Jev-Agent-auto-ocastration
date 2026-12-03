@@ -265,3 +265,44 @@ test('a decision waits for exactly one turn; two waiting prompts route neither',
   slot.put(decision)
   expect(slot.take()).toBeNull()
 })
+
+// --- open role set (roleWhen) -------------------------------------------------
+
+const answersFor = (over: Partial<Answers>): Answers => ({
+  kind: 'analyze', kindConf: 0.95, depth: 1, depthConf: 0.9, heavy: 0, risky: 0, prose: 0, continuity: 0.9, ...over,
+})
+
+const analystPolicy = (roleWhen: Record<string, string>) => {
+  const p = JSON.parse(JSON.stringify(policy))
+  p.roles.analyst = { agent: 'pack:analyst', purpose: 'numbers', defaultTier: 'deep', defaultEffort: 'high' }
+  p.kinds.analyze.roleWhen = roleWhen
+  return p
+}
+
+test('roleWhen picks a role the policy adds, and only the first true condition applies', () => {
+  const p = analystPolicy({ heavy: 'analyst', prose: 'writer' })
+  expect(decide(answersFor({ heavy: 0.9 }), p)?.role).toBe('analyst')
+  expect(decide(answersFor({ heavy: 0.9 }), p)?.agent).toBe('pack:analyst')
+  // prose comes before heavy in the order, so it wins when both are true
+  expect(decide(answersFor({ heavy: 0.9, prose: 0.9 }), p)?.role).toBe('writer')
+  // no override true (a topic shift keeps the role under session placement): the kind's own role
+  expect(decide(answersFor({ continuity: 0.1 }), p)?.role).toBe('expert')
+})
+
+test('a role the policy does not define fails open: no role, no agent, and the log line says so', () => {
+  const p = analystPolicy({ heavy: 'ghost' })
+  const d = decide(answersFor({ heavy: 0.9 }), p) as Decision
+  expect(d.role).toBeNull()
+  expect(d.agent).toBeNull()
+  expect(d.placement).toBe('inline')
+  expect(describeDecision(d, null)).toContain('unknown role')
+  expect(hintText(d, 'en', p)).not.toContain('worker')
+  expect(hintText(d, 'en', p)).not.toContain('null')
+})
+
+test('the legacy proseRole is read as roleWhen.prose', () => {
+  const p = JSON.parse(JSON.stringify(policy))
+  p.kinds.build.proseRole = 'writer'
+  delete p.kinds.build.roleWhen
+  expect(decide(answersFor({ kind: 'build', prose: 0.9 }), p)?.role).toBe('writer')
+})

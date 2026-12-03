@@ -19,8 +19,14 @@ export type Effort = 'low' | 'medium' | 'high' | 'xhigh'
 /** Where the work runs (JAO-SPEC §1). */
 export type Placement = 'inline' | 'delegate' | 'background' | 'session'
 
-/** The subagent roster (JAO-SPEC §4). */
-export type Role = 'scout' | 'worker' | 'expert' | 'writer'
+/** A roster role name. The set is the policy's `roles` map; these four are the defaults (JAO-SPEC §4). */
+export type Role = string
+
+export const DEFAULT_ROLES: readonly Role[] = ['scout', 'worker', 'expert', 'writer']
+
+/** Conditions `roleWhen` may key on, in the order they are tried: the first one that is true wins (JAO-SPEC §5 step 4). */
+export const ROLE_WHEN_ORDER = ['prose', 'heavy', 'deep', 'offTopic'] as const
+export type RoleWhenKey = (typeof ROLE_WHEN_ORDER)[number]
 
 /** Named conditions a kind rule may delegate on. */
 export type Flag = 'heavy' | 'offTopic' | 'deep'
@@ -47,6 +53,9 @@ export interface KindRule {
   effort: Effort
   role: Role | null
   delegateWhen: readonly Flag[]
+  /** Role to use instead of `role` when a flag is true; only the first true one (prose → heavy → deep → offTopic) applies. */
+  roleWhen?: Partial<Record<RoleWhenKey, Role>>
+  /** @deprecated read as `roleWhen.prose`. */
   proseRole?: Role
   neverDelegate?: boolean
 }
@@ -90,7 +99,7 @@ export interface Policy {
     }
   }
   main: { routeEffort: boolean; routeModel: boolean; delegateEffort: Effort }
-  roles: Record<Role, RoleSpec>
+  roles: Record<string, RoleSpec>
   handback: { maxLines: number; preferPathsOverContent: boolean }
 }
 
@@ -117,6 +126,8 @@ export interface Decision {
   role: Role | null
   /** The agent type to spawn (`jao-orchestrator:worker`), or null. */
   agent: string | null
+  /** Set when the rule named a role the policy's `roles` map does not define; role and agent are then null (fail-open). */
+  unknownRole?: string
   tier: Tier
   /** The model alias for `tier` under the policy's tier map. */
   model: string
