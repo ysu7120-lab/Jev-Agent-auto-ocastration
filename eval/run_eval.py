@@ -91,8 +91,13 @@ def decide(a: dict, policy: dict):
     if depth is not None and a.get("depthConf") is not None and a["depthConf"] >= t["minDepthConfidence"]:
         ladder = policy["modifiers"]["depth"]["effortByScore"]
         effort = ladder[min(len(ladder) - 1, max(0, math.floor(depth + 0.5)))]
-    if flags["prose"] and base.get("proseRole"):
-        role = base["proseRole"]
+    when = dict(base.get("roleWhen") or {})
+    if base.get("proseRole") and "prose" not in when:
+        when["prose"] = base["proseRole"]
+    for key in ("prose", "heavy", "deep", "offTopic"):
+        if flags[key] and when.get(key):
+            role = when[key]
+            break
     if any(flags[f] for f in base["delegateWhen"]):
         placement = "delegate"
     if flags["offTopic"]:
@@ -116,12 +121,18 @@ def decide(a: dict, policy: dict):
         placement = "inline"
     if placement == "inline":
         role = None
+    unknown_role = role if role and role not in policy["roles"] else None
+    if unknown_role:
+        role = None
+        if placement in ("delegate", "background"):
+            placement = "inline"
     return {
         "kind": kind, "kindConf": a.get("kindConf"), "advisory": advisory,
         "depth": depth, "depthConf": a.get("depthConf"), "flags": flags,
         "placement": placement, "role": role,
         "agent": policy["roles"][role]["agent"] if role else None,
         "tier": tier, "model": policy["tiers"][tier], "effort": effort, "confirm": confirm, "raw": a,
+        **({"unknownRole": unknown_role} if unknown_role else {}),
     }
 
 

@@ -26,8 +26,8 @@
   "kinds": {
     "chat":     { "placement": "inline",     "tier": "fast",     "effort": "low",    "role": null,     "delegateWhen": [] },
     "lookup":   { "placement": "inline",     "tier": "fast",     "effort": "low",    "role": "scout",  "delegateWhen": ["heavy", "offTopic"] },
-    "edit":     { "placement": "inline",     "tier": "balanced", "effort": "low",    "role": "worker", "delegateWhen": ["heavy", "offTopic", "deep"], "proseRole": "writer" },
-    "build":    { "placement": "delegate",   "tier": "balanced", "effort": "medium", "role": "worker", "delegateWhen": [], "proseRole": "writer" },
+    "edit":     { "placement": "inline",     "tier": "balanced", "effort": "low",    "role": "worker", "delegateWhen": ["heavy", "offTopic", "deep"], "roleWhen": { "prose": "writer" } },
+    "build":    { "placement": "delegate",   "tier": "balanced", "effort": "medium", "role": "worker", "delegateWhen": [], "roleWhen": { "prose": "writer" } },
     "analyze":  { "placement": "inline",     "tier": "deep",     "effort": "high",   "role": "expert", "delegateWhen": ["heavy", "offTopic"] },
     "research": { "placement": "background", "tier": "fast",     "effort": "low",    "role": "scout",  "delegateWhen": [] },
     "plan":     { "placement": "inline",     "tier": "deep",     "effort": "xhigh",  "role": null,     "delegateWhen": [] },

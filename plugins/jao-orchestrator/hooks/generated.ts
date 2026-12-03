@@ -202,7 +202,9 @@ export const DEFAULT_POLICY: Policy = {
         "offTopic",
         "deep"
       ],
-      "proseRole": "writer"
+      "roleWhen": {
+        "prose": "writer"
+      }
     },
     "build": {
       "placement": "delegate",
@@ -210,7 +212,9 @@ export const DEFAULT_POLICY: Policy = {
       "effort": "medium",
       "role": "worker",
       "delegateWhen": [],
-      "proseRole": "writer"
+      "roleWhen": {
+        "prose": "writer"
+      }
     },
     "analyze": {
       "placement": "inline",

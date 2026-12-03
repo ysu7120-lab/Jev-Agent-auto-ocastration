@@ -1,6 +1,6 @@
 {
   "name": "jao-orchestrator",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "JAO (Jev Agent Auto-Orchestration) reference implementation. Classifies every prompt with TypeSafe's Jev decision model — kind of work, reasoning depth, reading load, risk, prose vs code, topic continuity — and decides where it runs (main loop, a roster subagent, a background subagent, or a new session), on which model tier and at what effort. Korean-first question set with an English set; protects the main session's context by delegating heavy and off-topic work and capping what comes back.",
   "author": { "name": "Jev-Agent-auto-ocastration contributors" },
   "homepage": "https://github.com/ysu7120-lab/Jev-Agent-auto-ocastration",

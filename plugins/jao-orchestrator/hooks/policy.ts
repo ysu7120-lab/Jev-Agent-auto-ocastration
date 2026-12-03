@@ -10,7 +10,8 @@
  * file and eval/run_eval.py) can be compared line by line. Both must pass
  * spec/vectors.json.
  */
-import type { Answers, Decision, Effort, Flags, Kind, LedgerRow, Locale, Mode, Policy, Tier } from './types'
+import { ROLE_WHEN_ORDER } from './types'
+import type { Answers, Decision, Effort, Flags, Kind, KindRule, LedgerRow, Locale, Mode, Policy, Tier } from './types'
 
 export const KINDS: readonly Kind[] = ['chat', 'lookup', 'edit', 'build', 'analyze', 'research', 'plan', 'operate']
 
@@ -18,6 +19,16 @@ export const EFFORT_ORDER: readonly Effort[] = ['low', 'medium', 'high', 'xhigh'
 
 export function isKind(value: unknown): value is Kind {
   return typeof value === 'string' && (KINDS as readonly string[]).includes(value)
+}
+
+/** A kind rule's role overrides, with the legacy `proseRole` read as `roleWhen.prose`. */
+export function roleWhenOf(rule: KindRule): NonNullable<KindRule['roleWhen']> {
+  return rule.proseRole && !rule.roleWhen?.prose ? { ...rule.roleWhen, prose: rule.proseRole } : (rule.roleWhen ?? {})
+}
+
+/** The agent to fall back on when a decision has none: the `worker` role, else the policy's first role. */
+export function fallbackAgent(policy: Policy): string | null {
+  return (policy.roles.worker ?? Object.values(policy.roles)[0])?.agent ?? null
 }
 
 /**
@@ -87,8 +98,10 @@ export function decide(answers: Answers, policy: Policy): Decision | null {
     effort = ladder[index] ?? base.effort
   }
 
-  // 4. prose deliverable → the writing role
-  if (flags.prose && base.proseRole) role = base.proseRole
+  // 4. role overrides: the first true of prose → heavy → deep → offTopic that the rule names (only one applies)
+  const when = roleWhenOf(base)
+  const hit = ROLE_WHEN_ORDER.find((key) => flags[key] && when[key])
+  if (hit) role = when[hit] ?? role
 
   // 5. kind-specific delegation conditions
   if (base.delegateWhen.some((flag) => flags[flag])) placement = 'delegate'
@@ -122,7 +135,15 @@ export function decide(answers: Answers, policy: Policy): Decision | null {
   if (placement === 'inline') role = null
 
   // 11. the subagent's model and agent type
-  const agent = role ? policy.roles[role].agent : null
+  // A role the policy does not define cannot be spawned: no role, no agent (fail-open).
+  // Nobody to delegate to means no delegation: the turn stays inline rather than
+  // going to a substitute the policy author did not name.
+  const unknownRole = role && !policy.roles[role] ? role : undefined
+  if (unknownRole) {
+    role = null
+    if (placement === 'delegate' || placement === 'background') placement = 'inline'
+  }
+  const agent = role ? (policy.roles[role]?.agent ?? null) : null
   return {
     kind: answers.kind,
     kindConf: answers.kindConf,
@@ -133,6 +154,7 @@ export function decide(answers: Answers, policy: Policy): Decision | null {
     placement,
     role,
     agent,
+    ...(unknownRole ? { unknownRole } : {}),
     tier,
     model: policy.tiers[tier],
     effort,
@@ -200,11 +222,12 @@ export function hintText(decision: Decision, locale: Locale, policy: Policy, inc
     case 'delegate':
     case 'background': {
       const bg = decision.placement === 'background'
-      const call = `subagent_type="${decision.agent}", model="${decision.model}", effort="${decision.effort}"${bg ? ', run_in_background=true' : ''}`
+      const agent = decision.agent ?? fallbackAgent(policy)
+      const call = `subagent_type="${agent}", model="${decision.model}", effort="${decision.effort}"${bg ? ', run_in_background=true' : ''}`
       lines.push(
         ko
-          ? `배치: ${decision.placement} → ${decision.agent} (model=${decision.model}, effort=${decision.effort})`
-          : `placement: ${decision.placement} → ${decision.agent} (model=${decision.model}, effort=${decision.effort})`,
+          ? `배치: ${decision.placement} → ${agent} (model=${decision.model}, effort=${decision.effort})`
+          : `placement: ${decision.placement} → ${agent} (model=${decision.model}, effort=${decision.effort})`,
       )
       lines.push(
         ko
@@ -214,7 +237,7 @@ export function hintText(decision: Decision, locale: Locale, policy: Policy, inc
       break
     }
     case 'session': {
-      const fallback = decision.agent ?? policy.roles.worker.agent
+      const fallback = decision.agent ?? fallbackAgent(policy)
       lines.push(
         ko
           ? `배치: session — 주제가 바뀐 것으로 보입니다(연속성 ${f2(decision.raw.continuity)}). 메인 컨텍스트 보호를 위해 이 작업은 새 세션에서 진행하길 권하세요(세션 도구가 있으면 제안 카드로, 없으면 새 터미널의 claude 또는 /clear 를 권하는 한 줄). 사용자가 여기서 계속하길 원하면 ${fallback} (model=${decision.model}, effort=${decision.effort}) 에 위임해 처리하세요.`
@@ -251,7 +274,8 @@ export function describeDecision(decision: Decision | null, ms: number | null): 
     decision.role && decision.agent
       ? `${decision.placement} ${decision.role} (${decision.model}/${decision.effort})`
       : `${decision.placement} (${decision.tier}/${decision.effort})`
-  return `${summaryLine(decision)} → ${where}${decision.confirm ? ' · confirm' : ''}${decision.advisory ? ' · advisory' : ''}${took}`
+  const unknown = decision.unknownRole ? ` · unknown role ${decision.unknownRole}` : ''
+  return `${summaryLine(decision)} → ${where}${unknown}${decision.confirm ? ' · confirm' : ''}${decision.advisory ? ' · advisory' : ''}${took}`
 }
 
 /** The persistent status line, short enough to sit beside the engine's own notices. */
