@@ -43,8 +43,8 @@
 | 단계 | 내용 | 근거가 된 사례 |
 |---|---|---|
 | **지금 (v0.1)** | 상태 줄 한 줄 + 로그 + `/jao` | jev-model-router |
-| **v0.2 밴드** | 프롬프트 위 밴드: `[JAO] build 0.98 → worker sonnet/high · 메인 medium · 이유: 결과물을 새로 만드는 일, heavy 0.29`. 결정 없음이면 `JAO · 대기 (분류 없음)`. 클릭하면 패널 | claude-router(밴드+이유), jev-model-router(결정 없음도 표시) |
-| **v0.2 도구 행** | Agent 호출 행에 적용된 모델·effort 와 "힌트 따름 / 모델이 다른 선택" 표시 | Copilot(응답 단위 귀속) |
+| **v0.2 밴드** (**구현됨(v0.4)**: 평어 문장 + 숫자/숨기기 버튼, 위 예시와 문구는 다름) | 프롬프트 위 밴드: `[JAO] build 0.98 → worker sonnet/high · 메인 medium · 이유: 결과물을 새로 만드는 일, heavy 0.29`. 결정 없음이면 `JAO · 대기 (분류 없음)`. 클릭하면 패널 | claude-router(밴드+이유), jev-model-router(결정 없음도 표시) |
+| **v0.2 도구 행** (**구현됨(v0.4)**: 행 아래 한 줄 `JAO · 결정 적용: worker sonnet/medium`) | Agent 호출 행에 적용된 모델·effort 와 "힌트 따름 / 모델이 다른 선택" 표시 | Copilot(응답 단위 귀속) |
 | **v0.3 패널** | `/jao` 패널: 최근 결정, kind 분포, 위임 수, 메인/서브 비용(추정 표기), 힌트 번복과 사유, `recordStats` 토글 | claude-router 패널, `/goal` 의 토큰 사용량 표시 |
 | **옵션** | `showRouting: always · minimal · hidden` — Cursor 식 "성과로 판단" 모드를 원하는 사용자용. 기본은 `always` | Cursor(숨김의 취지는 살리고 기본은 공개) |
 

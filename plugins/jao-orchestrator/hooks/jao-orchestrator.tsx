@@ -18,7 +18,14 @@
  *   (Agent)        roster role, a fresh classification for any other agent
  *                                                                 routeSubagents
  *   agent.spawn    sets the model of spawns no Agent call made (workflows)
- *   /jao           status · on · off · last · stats
+ *   /jao           status · on · off · last · stats · band
+ *   ui.render      a band above the prompt with the last decision in plain
+ *   (AbovePrompt,  words, and a note under each Agent call's row saying what
+ *   ToolUse)       the router did to it                              showBand
+ *
+ * What it writes in the transcript is shaped by `logStyle`: `plain` (a
+ * sentence a newcomer can read), `technical` (the numbers line) or `both`.
+ * All wording lives in ui-text.ts.
  *
  * Modes (option `mode`): `active` applies decisions; `shadow` classifies and
  * records them but changes nothing, for measuring before trusting; `off`
@@ -41,7 +48,8 @@
  * no key, the engine's built-in classifier answers and nothing leaves the
  * machine. The key comes from the plugin's options or TYPESAFE_API_KEY.
  */
-import type { EngineInterface, Register } from 'claude-code'
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register, RenderNode } from 'claude-code'
 import { DEFAULT_POLICY, INTENTS, SPEC_VERSION } from './generated'
 import { DEFAULT_BASE_URL, DEFAULT_MODEL, builtinAnswers, endpoint, parseAnswers, requestBody, requestHeaders } from './jev'
 import {
@@ -58,13 +66,33 @@ import {
   parseMode,
   pendingDecisions,
   recentFrom,
+  summaryLine,
 } from './policy'
 import type { Answers, Decision, Effort, IntentSet, LedgerRow, Locale, Mode, Policy } from './types'
+import type { BandState } from '../types'
+import {
+  agentNoteText,
+  bandText,
+  mainLoopText,
+  offText,
+  plainDecision,
+  plainStatus,
+  readyText,
+} from './ui-text'
+import type { AgentNote } from './ui-text'
 
 const TAG = '[jao]'
 const ROSTER_PREFIX = 'jao-orchestrator:'
+/** The plugin's own version (plugin.json); SPEC_VERSION is the standard's. */
+const PLUGIN_VERSION = '0.4.0'
 const CONTEXT_CHARS = 160
 const LEDGER_MAX_LINES = 5000
+const AGENT_NOTES_MAX = 200
+
+// The band's values live in $.state so a write redraws it (contract: ../types).
+const band = atom({ plugin: 'jao-orchestrator', key: 'band' } as const, null)
+const bandNumbers = atom({ plugin: 'jao-orchestrator', key: 'bandNumbers' } as const, false)
+const BAND_HIDDEN_KEY = 'jao.bandHidden'
 
 /**
  * The Agent tool's `model` parameter takes only these aliases, and a tool.call
@@ -105,7 +133,18 @@ interface Config {
   hintInline: boolean
   contextWindow: number
   logDecisions: boolean
+  logStyle: LogStyle
+  showBand: boolean
   policy: Policy
+}
+
+/** How the transcript lines read: a sentence, the numbers line, or the sentence with the numbers under it. */
+type LogStyle = 'plain' | 'technical' | 'both'
+
+/** One remembered decision for `/jao last`: the sentence and its numbers. */
+interface Remembered {
+  plain: string
+  numbers: string
 }
 
 /** What the module keeps between hooks. Single slots: main-loop turns run one at a time. */
@@ -120,7 +159,9 @@ interface State {
   applied: { model?: string; effort?: Effort } | null
   /** Non-roster Agent calls reclassified in the current turn. */
   routesThisTurn: number
-  recentDecisions: string[]
+  recentDecisions: Remembered[]
+  /** What the router did to each Agent call, by tool_use_id, for the note under its row. */
+  agentNotes: Map<string, AgentNote>
   subagentCache: Map<string, { model: string; effort: Effort }>
   breaker: ReturnType<typeof breaker>
   /** The ledger file once its folder is known; '' until resolved, null when unavailable. */
@@ -183,6 +224,8 @@ function readConfig(options: Record<string, unknown>): Config {
     hintInline: flag('hintInline', false),
     contextWindow: Math.max(0, Math.floor(number('contextWindow', 4))),
     logDecisions: flag('logDecisions', true),
+    logStyle: ((v) => (v === 'technical' || v === 'both' ? v : 'plain'))(text('logStyle', 'plain')),
+    showBand: flag('showBand', true),
     policy,
   }
 }
@@ -215,6 +258,12 @@ async function resolveBackend($: EngineInterface, config: Config, state: State):
   }
 }
 
+/** Writes one transcript line in the configured style: the sentence, the technical line, or both. */
+function say($: EngineInterface, config: Config, plain: string, technical: string): void {
+  if (config.logStyle !== 'technical') $.ui.log(plain)
+  if (config.logStyle !== 'plain') $.ui.log(config.logStyle === 'both' ? `  ${technical}` : `${TAG} ${technical}`)
+}
+
 /** Said once, the first time a hook runs: a router that loaded and one that never loaded are otherwise told apart only by silence. */
 function announce($: EngineInterface, config: Config, state: State): void {
   if (state.announced) return
@@ -230,9 +279,24 @@ function announce($: EngineInterface, config: Config, state: State): void {
     config.routeSubagents && 'subagents',
     config.injectHints && 'hints',
   ].filter(Boolean)
-  $.ui.log(
-    `${TAG} JAO ${SPEC_VERSION} ready · ${config.locale} · ${config.mode} · ${backend} · routing ${switches.join(', ') || 'nothing'}${config.recordStats ? ' · ledger on' : ''}`,
-  )
+  const technical = `JAO ${PLUGIN_VERSION} ready · ${config.locale} · ${config.mode} · ${backend} · routing ${switches.join(', ') || 'nothing'}${config.recordStats ? ' · ledger on' : ''}`
+  const plain = readyText({ version: PLUGIN_VERSION, provider: config.provider, mode: config.mode }, config.locale)
+  say($, config, plain, technical)
+}
+
+/** Asks the band and the Agent rows to draw again (the state they read is not an atom). A host without it still routes. */
+function redraw($: EngineInterface): void {
+  try {
+    $.ui.invalidate('ui.render')
+  } catch {
+    // nothing to redraw on this host
+  }
+}
+
+/** Hides or shows the band for good (persisted); `/jao band` and the band's own button call it. */
+async function setBandHidden($: EngineInterface, hidden: boolean): Promise<void> {
+  await $.store.set(BAND_HIDDEN_KEY, hidden)
+  redraw($)
 }
 
 /** One classification: Jev when a key is set, else the engine's classifier. Null on any failure; none at all once the breaker is open. */
@@ -377,8 +441,8 @@ async function ledgerSummary($: EngineInterface, config: Config, state: State): 
   ].join('\n')
 }
 
-function remember(state: State, line: string): void {
-  state.recentDecisions.push(line)
+function remember(state: State, entry: Remembered): void {
+  state.recentDecisions.push(entry)
   if (state.recentDecisions.length > 8) state.recentDecisions.shift()
 }
 
@@ -386,13 +450,37 @@ function statusText(config: Config, state: State, enabled: boolean): string {
   const p = config.policy
   const last = state.recentDecisions[state.recentDecisions.length - 1]
   return [
-    `JAO ${SPEC_VERSION} · ${enabled ? 'on' : 'off'} · mode ${config.mode} · locale ${config.locale} · question set ${config.specHash}`,
+    `JAO ${PLUGIN_VERSION} (spec ${SPEC_VERSION}) · ${enabled ? 'on' : 'off'} · mode ${config.mode} · locale ${config.locale} · question set ${config.specHash}`,
     `backend: ${config.provider === 'typesafe' ? `typesafe ${config.url} (${config.jevModel})` : 'built-in classifier (advisory only)'}${state.breaker.open ? ' · BREAKER OPEN (passthrough; /jao on resets)' : ''}`,
     `tiers: fast=${p.tiers.fast} balanced=${p.tiers.balanced} deep=${p.tiers.deep} apex=${p.tiers.apex}${p.apexEnabled ? '' : ' (off)'}`,
     `switches: mainEffort=${config.routeMainEffort} mainModel=${config.routeMainModel} subagents=${config.routeSubagents} enforceRoster=${config.enforceRoster} hints=${config.injectHints} contextWindow=${config.contextWindow} maxSubagentRoutesPerTurn=${config.maxSubagentRoutesPerTurn}`,
     `ledger: ${config.recordStats ? (state.ledgerFile || '(resolved on first write)') : 'off (recordStats)'}`,
-    last ? `last: ${last}` : 'last: none yet',
+    last ? `last: ${last.plain}` : 'last: none yet',
   ].join('\n')
+}
+
+/** The band's value for one decision: the labels the sentences read and the numbers line, nothing the user typed. */
+function bandState(decision: Decision | null, shadow: boolean, ms: number, numbers: string): BandState {
+  const view: BandState['decision'] = decision && {
+    kind: decision.kind,
+    kindConf: decision.kindConf,
+    advisory: decision.advisory,
+    flags: { ...decision.flags },
+    placement: decision.placement,
+    role: decision.role,
+    model: decision.model,
+    effort: decision.effort,
+    confirm: decision.confirm,
+    ...(decision.unknownRole ? { unknownRole: decision.unknownRole } : {}),
+  }
+  return { decision: view, shadow, ms: Math.round(ms), numbers }
+}
+
+/** Records what the router did to an Agent call so its row can say so; a call without an id has no row to note. */
+function noteAgent($: EngineInterface, state: State, id: string | undefined, note: AgentNote): void {
+  if (!id) return
+  state.agentNotes.set(id, note)
+  redraw($)
 }
 
 export const register: Register = (on, options) => {
@@ -407,6 +495,7 @@ export const register: Register = (on, options) => {
     applied: null,
     routesThisTurn: 0,
     recentDecisions: [],
+    agentNotes: new Map(),
     subagentCache: new Map(),
     breaker: breaker(config.breakerLimit),
     ledgerFile: '',
@@ -418,8 +507,8 @@ export const register: Register = (on, options) => {
     try {
       await $.command.register({
         name: 'jao',
-        description: 'JAO router: status, on, off, last decisions, stats',
-        argumentHint: '[status|on|off|last|stats]',
+        description: 'JAO router: status, on, off, last decisions, stats, band',
+        argumentHint: '[status|on|off|last|stats|band]',
       })
     } catch {
       // an engine without command registration still routes
@@ -435,10 +524,23 @@ export const register: Register = (on, options) => {
       state.enabled = arg === 'on'
       if (arg === 'on') state.breaker.reset()
       await $.store.set('jao.enabled', state.enabled)
+      redraw($)
       return { text: `${TAG} routing ${state.enabled ? 'on' : 'off'}${config.mode === 'off' ? ' (mode is off in options; nothing runs until it is active or shadow)' : ''}` }
     }
     if (arg === 'last') {
-      return { text: state.recentDecisions.length ? state.recentDecisions.join('\n') : `${TAG} no decisions yet` }
+      return {
+        text: state.recentDecisions.length
+          ? state.recentDecisions.map((r) => `${r.plain} — ${r.numbers}`).join('\n')
+          : config.locale === 'ko' ? 'JAO · 아직 결정이 없습니다' : 'JAO · no decisions yet',
+      }
+    }
+    if (arg === 'band') {
+      if (!config.showBand || config.mode === 'off') {
+        return { text: `${TAG} the band is off in options (showBand${config.mode === 'off' ? ', mode' : ''})` }
+      }
+      const hidden = (await $.store.get(BAND_HIDDEN_KEY)) === true
+      await setBandHidden($, !hidden)
+      return { text: config.locale === 'ko' ? `JAO · 밴드 ${hidden ? '켬' : '숨김 (/jao band 로 다시 켬)'}` : `JAO · band ${hidden ? 'shown' : 'hidden (/jao band shows it again)'}` }
     }
     if (arg === 'stats') {
       return { text: await ledgerSummary($, config, state) }
@@ -468,9 +570,23 @@ export const register: Register = (on, options) => {
     // In shadow mode the decision is recorded and logged but never applied:
     // the turn runs as the engine built it.
     pending.put(active ? decision : null)
-    const line = `${describeDecision(decision, ms)}${active ? '' : ' · shadow'}`
-    remember(state, line)
-    if (config.logDecisions) $.ui.log(`${TAG} ${line}`)
+    const technical = `${describeDecision(decision, ms)}${active ? '' : ' · shadow'}`
+    const plain = plainDecision(decision, ms, { locale: config.locale, shadow: !active, provider: config.provider })
+    const numbers = decision ? summaryLine(decision) : describeDecision(null, null)
+    remember(state, { plain, numbers })
+    if (config.logDecisions) {
+      if (config.logStyle === 'both') {
+        $.ui.log(plain)
+        $.ui.log(`  ${numbers}`)
+      } else {
+        say($, config, plain, technical)
+      }
+    }
+    try {
+      await update($, band, () => bandState(decision, !active, ms, numbers))
+    } catch {
+      // the band is a display; a state write that fails never touches routing
+    }
 
     const hint = active && decision && config.injectHints ? hintText(decision, config.locale, config.policy, config.hintInline) : null
     if (config.recordStats) {
@@ -498,6 +614,11 @@ export const register: Register = (on, options) => {
     state.applied = null
     state.turnDecision = decision
     state.routesThisTurn = 0
+    while (state.agentNotes.size > AGENT_NOTES_MAX) {
+      const oldest = state.agentNotes.keys().next().value
+      if (oldest === undefined) break
+      state.agentNotes.delete(oldest)
+    }
     if (!decision) return yield* next(e)
 
     const change: { model?: string; effort?: Effort } = {}
@@ -507,12 +628,14 @@ export const register: Register = (on, options) => {
       change.model = decision.model
     }
     state.applied = Object.keys(change).length > 0 ? change : null
-    if (config.logDecisions) $.ui.status(describeStatus(decision, effort))
+    if (config.logDecisions) {
+      $.ui.status(config.logStyle === 'technical' ? describeStatus(decision, effort) : plainStatus(decision, effort, config.locale))
+    }
     if (state.applied && config.logDecisions) {
       const what = [change.model && `model ${change.model}`, change.effort && `effort ${change.effort}`]
         .filter(Boolean)
         .join(', ')
-      $.ui.log(`${TAG} main loop → ${what} (${decision.kind}, ${decision.placement})`)
+      say($, config, mainLoopText(change, config.locale), `main loop → ${what} (${decision.kind}, ${decision.placement})`)
     }
     return yield* next(state.applied ? { ...e, ...state.applied } : e)
   })
@@ -538,15 +661,27 @@ export const register: Register = (on, options) => {
       if ((config.enforceRoster || !e.effort) && e.effort !== turn.effort) change.effort = turn.effort
       // agent.spawn reads the cache for a tier configured as a full model id
       state.subagentCache.set(e.prompt, { model: turn.model, effort: turn.effort })
+      const note: AgentNote = {
+        what: 'applied',
+        role: turn.role,
+        model: change.model ?? e.model ?? turn.model,
+        effort: change.effort ?? e.effort ?? turn.effort,
+      }
+      noteAgent($, state, e.tool_use_id, note)
       if (Object.keys(change).length === 0) return next(e)
-      if (config.logDecisions) $.ui.log(`${TAG} ${type} → ${turn.model}/${turn.effort} (decision for this turn)`)
+      if (config.logDecisions) {
+        say($, config, agentNoteText(note, config.locale), `${type} → ${turn.model}/${turn.effort} (decision for this turn)`)
+      }
       return next({ ...e, ...change })
     }
 
     // Any other subagent: classify its own task and fill what the caller left
     // out. An explicit model or effort from the caller is respected, and a
     // turn reclassifies at most maxSubagentRoutesPerTurn of them.
-    if (e.model && e.effort) return next(e)
+    if (e.model && e.effort) {
+      noteAgent($, state, e.tool_use_id, { what: 'untouched' })
+      return next(e)
+    }
     if (state.routesThisTurn >= config.maxSubagentRoutesPerTurn) {
       if (config.logDecisions && state.routesThisTurn === config.maxSubagentRoutesPerTurn) {
         $.ui.log(`${TAG} ${config.maxSubagentRoutesPerTurn} subagents routed this turn; leaving the rest alone`)
@@ -568,13 +703,92 @@ export const register: Register = (on, options) => {
     if (!e.model && model) change.model = model
     if (!e.effort) change.effort = decision.effort
     state.subagentCache.set(e.prompt, { model: decision.model, effort: decision.effort })
+    const note: AgentNote = {
+      what: 'classified',
+      model: change.model ?? e.model ?? decision.model,
+      effort: change.effort ?? e.effort ?? decision.effort,
+      kind: decision.kind,
+    }
+    noteAgent($, state, e.tool_use_id, note)
     if (Object.keys(change).length === 0) return next(e)
     if (config.logDecisions) {
       const ms = (await $.clock.now()) - startedAt
       const conf = decision.kindConf === null ? 'n/a' : decision.kindConf.toFixed(2)
-      $.ui.log(`${TAG} ${type || 'subagent'} → ${decision.model}/${decision.effort} (${decision.kind} ${conf}, ${Math.round(ms)}ms)`)
+      say($, config, agentNoteText(note, config.locale), `${type || 'subagent'} → ${decision.model}/${decision.effort} (${decision.kind} ${conf}, ${Math.round(ms)}ms)`)
     }
     return next({ ...e, ...change })
+  })
+
+  // --- the band above the prompt: the last decision in words ---------------
+  // Fail-open like everything here: a tree that cannot be built is the
+  // engine's own band (none), never a broken prompt.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.props.hasSurvey || !config.showBand || config.mode === 'off') return next(e)
+    let tree: RenderNode | null | undefined = null
+    try {
+      if ((await $.store.get(BAND_HIDDEN_KEY)) !== true) {
+        const { Box, Text, Button } = $.ui.resolve(e)
+        if (!(await isEnabled($, config, state))) {
+          tree = (
+            <Box>
+              <Text dimColor>{offText(config.locale)}</Text>
+            </Box>
+          )
+        } else {
+          const ko = config.locale === 'ko'
+          const last = await read($, band)
+          const showNumbers = await read($, bandNumbers)
+          const head = last
+            ? bandText(last.decision, config.locale, last.shadow)
+            : readyText({ version: PLUGIN_VERSION, provider: config.provider, mode: config.mode }, config.locale)
+          const d = last?.decision ?? null
+          // Theme keys, so the band follows the person's theme: `warning` for a
+          // risky action that waits for a yes, `suggestion` for work that left
+          // this conversation, dim for what stayed.
+          const color = d && !last?.shadow ? (d.confirm ? 'warning' : d.placement === 'inline' ? undefined : 'suggestion') : undefined
+          const line = (
+            <Box>
+              <Text color={color} dimColor={color === undefined}>{head}</Text>
+              <Text> </Text>
+              <Button key="numbers" label={ko ? '숫자' : 'numbers'} dimColor onPress={() => update($, bandNumbers, (n) => !n)} />
+              <Text> </Text>
+              <Button key="hide" label={ko ? '숨기기' : 'hide'} dimColor onPress={() => setBandHidden($, true)} />
+            </Box>
+          )
+          tree =
+            showNumbers && last ? (
+              <Box flexDirection="column">
+                {line}
+                <Text dimColor>{last.numbers}</Text>
+              </Box>
+            ) : (
+              line
+            )
+        }
+      }
+    } catch {
+      tree = null
+    }
+    return tree ?? next(e)
+  })
+
+  // --- an Agent call's row: what the router did to it ----------------------
+  on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
+    if (e.props.tool !== 'Agent') return next(e)
+    const note = state.agentNotes.get(e.props.tool_use_id)
+    if (!note) return next(e)
+    const row = await next(e)
+    try {
+      const { Box, Text } = $.ui.resolve(e)
+      return (
+        <Box flexDirection="column">
+          {row}
+          <Text dimColor>{agentNoteText(note, config.locale)}</Text>
+        </Box>
+      )
+    } catch {
+      return row
+    }
   })
 
   // Spawns that no Agent tool call made (a workflow's agent(), another
@@ -595,7 +809,9 @@ export const register: Register = (on, options) => {
     const answers = await classify($, config, state, e.prompt, [])
     const decision = answers ? decide(answers, config.policy) : null
     if (!decision || decision.advisory) return next(e)
-    if (config.logDecisions) $.ui.log(`${TAG} ${e.subagentType} → ${decision.model} (${decision.kind})`)
+    if (config.logDecisions) {
+      say($, config, agentNoteText({ what: 'classified', model: decision.model, kind: decision.kind }, config.locale), `${e.subagentType} → ${decision.model} (${decision.kind})`)
+    }
     return next({ ...e, model: decision.model })
   })
 }
