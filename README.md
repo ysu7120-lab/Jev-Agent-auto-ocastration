@@ -83,7 +83,7 @@ JAO 는 요청을 **보내기 전에 200 ms 안에 분류** 하고, 가벼운 �
 
 키는 `typesafeApiKey` 대신 환경 변수 `TYPESAFE_API_KEY` 로 줘도 됩니다. TypeSafe 키가 없으면 Claude Code 내장 분류기로 동작하되 **권고와 상향만** 합니다(신뢰도가 없어 하향·강제는 하지 않음). 전체 옵션은 [플러그인 README](plugins/jao-orchestrator/README.md).
 
-세션 안에서 `/jao status` · `/jao last` · `/jao stats` · `/jao off`. 처음에는 `mode: "shadow"` 와 `recordStats: true` 로 두고 결정만 기록해 보는 것을 권합니다. 라우터는 아무것도 바꾸지 않고 원장(`~/.claude/jao/stats.jsonl`, 프롬프트 원문은 저장하지 않음)만 쌓습니다.
+세션 안에서 `/jao status` · `/jao last` · `/jao stats` · `/jao band` · `/jao off`. 처음에는 `mode: "shadow"` 와 `recordStats: true` 로 두고 결정만 기록해 보는 것을 권합니다. 라우터는 아무것도 바꾸지 않고 원장(`~/.claude/jao/stats.jsonl`, 프롬프트 원문은 저장하지 않음)만 쌓습니다.
 
 ## 저장소 구성
 
@@ -94,7 +94,7 @@ spec/                         표준 (하네스 독립)
   routing-policy.default.json 기본 라우팅 정책 — 결정의 정의
   vectors.json                준수 벡터 22개 — 어떤 구현이든 통과해야 함
 plugins/jao-orchestrator/     Claude Code 참조 구현 (준수 레벨 L2)
-  hooks/                      policy.ts(결정) · jev.ts(API) · jao-orchestrator.ts(훅) · generated.ts(spec 생성물)
+  hooks/                      policy.ts(결정) · jev.ts(API) · jao-orchestrator.tsx(훅) · ui-text.ts(사용자용 문구) · generated.ts(spec 생성물)
   agents/                     scout · worker · expert · writer
   skills/jao/SKILL.md         메인 모델이 따르는 위임·핸드백 프로토콜
   tests/policy.test.ts        41개 테스트 (벡터 포함) — claude plugin test

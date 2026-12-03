@@ -1,10 +1,11 @@
 {
   "name": "jao-orchestrator",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "JAO (Jev Agent Auto-Orchestration) reference implementation. Classifies every prompt with TypeSafe's Jev decision model — kind of work, reasoning depth, reading load, risk, prose vs code, topic continuity — and decides where it runs (main loop, a roster subagent, a background subagent, or a new session), on which model tier and at what effort. Korean-first question set with an English set; protects the main session's context by delegating heavy and off-topic work and capping what comes back.",
   "author": { "name": "Jev-Agent-auto-ocastration contributors" },
   "homepage": "https://github.com/ysu7120-lab/Jev-Agent-auto-ocastration",
   "license": "MIT",
+  "types": "./types/index.d.ts",
   "keywords": ["mod", "function-hooks", "routing", "orchestration", "jev", "typesafe", "korean", "productivity"],
   "userConfig": {
     "typesafeApiKey": {
@@ -139,6 +140,19 @@
       "type": "boolean",
       "title": "Log decisions",
       "description": "Write each classification and routing outcome to the transcript and the status line",
+      "default": true
+    },
+    "logStyle": {
+      "type": "string",
+      "title": "Log style",
+      "description": "plain writes a sentence anyone can read (what kind of request, where it runs, why); technical writes the numbers line (kind, depth, heavy, risky, prose, continuity); both writes the sentence and the numbers under it",
+      "default": "plain",
+      "options": ["plain", "technical", "both"]
+    },
+    "showBand": {
+      "type": "boolean",
+      "title": "Show the band above the prompt",
+      "description": "One line above the prompt with the last decision in plain words, a numbers toggle and a hide button (/jao band shows it again), and a note under each Agent call's row saying what the router did to it",
       "default": true
     }
   }
