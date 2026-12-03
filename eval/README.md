@@ -15,6 +15,14 @@ python eval/run_eval.py --env-file .env --locale ko
 
 `TYPESAFE_API_KEY` 는 환경 변수 또는 `--env-file`(`.env` 형식)로 준다. 키는 읽기만 하고 출력하지 않는다. 옵션: `--limit N`, `--model jev-1.14.0`, `--base-url`, `--policy <json>`, `--out <path>`.
 
+## 라우팅 비용 실측
+
+```powershell
+python eval/run_cost.py --env-file .env --repeats 3
+```
+
+프롬프트 길이(2자~12,000자)·직전 맥락 포함 여부·로케일(ko/en)별로 Jev 를 실제 호출해 `usage.input_tokens` 와 지연을 재고 `cost-report.md` / `cost-report.json` 으로 남긴다. 2026-12-02 결과: 질문 세트 고정 1,912 토큰(en 1,407), 직전 4개 +193, 1,000자당 +697, 일반 턴 2,116 토큰 = $0.000089, 지연 190~240 ms. 상세: [cost-report.md](cost-report.md).
+
 ## 프롬프트 파일 형식
 
 한 줄에 JSON 하나. `#` 로 시작하는 줄은 주석.

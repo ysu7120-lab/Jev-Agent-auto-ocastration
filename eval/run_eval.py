@@ -330,10 +330,11 @@ def run_live(args, policy: dict) -> int:
         for r in misses:
             lines.append(f"- `{r['text'][:80]}` — 기대 **{r['exp_kind']}**, 분류 **{r['kind']}** ({f2(r['conf'])})")
     report = "\n".join(lines) + "\n"
-    out = Path(args.out) if args.out else ROOT / "eval" / f"report.{args.locale}.md"
+    out = (Path(args.out) if args.out else ROOT / "eval" / f"report.{args.locale}.md").resolve()
     out.write_text(report, encoding="utf-8")
     print("\n" + "\n".join(lines[:7]))
-    print(f"\nreport → {out.relative_to(ROOT)}")
+    shown = out.relative_to(ROOT) if out.is_relative_to(ROOT) else out
+    print(f"\nreport → {shown}")
     return 0
 
 

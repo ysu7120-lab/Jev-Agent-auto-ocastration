@@ -51,6 +51,9 @@ JAO 는 요청을 **보내기 전에 200 ms 안에 분류** 하고, 가벼운 �
 | 평균 kind 신뢰도 | 0.98 |
 | 지연 평균 / 최대 | 187 ms / 242 ms |
 | 비용 | 40건 합계 $0.0032 (건당 $0.00008) |
+| 라우팅 1회 비용 실측 | 2,116 토큰 = $0.000089 (짧은 요청 + 직전 4개) · 1,000회 $0.089 · 하루 100회면 월 약 $0.27 → [eval/cost-report.md](eval/cost-report.md) |
+| 같은 40건을 영어 질문 세트로 | 39/40, 평균 신뢰도 0.97 → [eval/report.ko-prompts-en-set.md](eval/report.ko-prompts-en-set.md). 한국어 세트의 이점은 1건과 신뢰도 소폭 |
+| 모델이 스스로 배정할 때 (CLAUDE.md 식 규칙) | 흔한 한 줄 규칙: haiku 75~78%, sonnet 88% (edit→worker, plan→expert 로 체계적 오배정). JAO 한국어 정의를 주면 두 모델 모두 100% → [eval/selfroute/](eval/selfroute/) |
 
 기존 블로그들이 "한국어 분류 정확도 미확인"으로 남겨 둔 부분을 채웁니다. 질문 세트는 한국어 어미 단서('~해줘', '왜 ~한지', '조사해줘')를 포함해 작성했고, 영어 세트도 함께 제공합니다.
 
@@ -80,7 +83,7 @@ JAO 는 요청을 **보내기 전에 200 ms 안에 분류** 하고, 가벼운 �
 
 키는 `typesafeApiKey` 대신 환경 변수 `TYPESAFE_API_KEY` 로 줘도 됩니다. TypeSafe 키가 없으면 Claude Code 내장 분류기로 동작하되 **권고와 상향만** 합니다(신뢰도가 없어 하향·강제는 하지 않음). 전체 옵션은 [플러그인 README](plugins/jao-orchestrator/README.md).
 
-세션 안에서 `/jao status` · `/jao last` · `/jao off`.
+세션 안에서 `/jao status` · `/jao last` · `/jao stats` · `/jao off`. 처음에는 `mode: "shadow"` 와 `recordStats: true` 로 두고 결정만 기록해 보는 것을 권합니다. 라우터는 아무것도 바꾸지 않고 원장(`~/.claude/jao/stats.jsonl`, 프롬프트 원문은 저장하지 않음)만 쌓습니다.
 
 ## 저장소 구성
 
@@ -98,6 +101,14 @@ plugins/jao-orchestrator/     Claude Code 참조 구현 (준수 레벨 L2)
 eval/                         평가 — run_eval.py (--vectors / 라이브), prompts.ko.jsonl, report.ko.md
 tools/sync_intents.py         spec JSON → generated.ts
 docs/COMPARISON.md            jev-model-router 와의 비교
+docs/DECISIONS.md             설계 결정 기록 (메인 모델 고정 · 로컬 분류기 미지원 · 상향 재시도 보류 · 측정 우선)
+docs/MEASUREMENT.md           결과 측정 방향 (지표 · 기준선 · 3단계 방법)
+docs/UI-REFERENCES.md         라우팅 결정을 보여 주는 UI 사례와 JAO 적용안
+docs/VISIBILITY.md            서브에이전트 가시성: 지금 보이는 곳 · 기록 위치 · 연결 세션 매핑 설계안(보류)
+docs/HARNESS-VS-PLUGIN.md     같은 JAO 를 플러그인 · 클래식 훅 · Agent SDK · 엔진 내장 중 어디에 구현하나
+docs/ECOSYSTEM.md             awesome-jev 기준 유사 프로젝트 23개 비교와 JAO 에 추가할 것(우선순위)
+tools/show_subagents.py       세션이 띄운 서브에이전트 기록(subagents/*.meta.json·jsonl) 뷰어
+tools/session_cost.py         세션 비용 분해: 메인 vs 서브에이전트, "메인이 직접 했다면" 대비 절감 (예: eval/session-cost-example.md)
 ```
 
 표준을 바꾸는 순서: `spec/*.json` 수정 → `python tools/sync_intents.py` → `claude plugin test plugins/jao-orchestrator` → `python eval/run_eval.py --vectors`.

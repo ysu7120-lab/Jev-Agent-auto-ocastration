@@ -18,11 +18,19 @@
  *   (Agent)        roster role, a fresh classification for any other agent
  *                                                                 routeSubagents
  *   agent.spawn    sets the model of spawns no Agent call made (workflows)
- *   /jao           status · on · off · last
+ *   /jao           status · on · off · last · stats
  *
- * The main loop's model is never changed by default: switching models
- * mid-session invalidates the prompt cache, which on a long context costs
- * more than the cheaper tier saves (JAO-SPEC §7).
+ * Modes (option `mode`): `active` applies decisions; `shadow` classifies and
+ * records them but changes nothing, for measuring before trusting; `off`
+ * does nothing. With `recordStats` on, every classification appends one line
+ * of labels and numbers (never the user's text) to a JSONL ledger under the
+ * Claude config folder, so decisions can be audited and thresholds tuned.
+ *
+ * Safeguards: the main loop's model is never changed by default (switching
+ * models mid-session invalidates the prompt cache); a classifier that fails
+ * `breakerLimit` times in a row is not called again this session
+ * (passthrough); at most `maxSubagentRoutesPerTurn` non-roster Agent calls
+ * are reclassified per turn; a resumed agent keeps its model.
  *
  * Every failure path is fail-open: a classifier error, a timeout or a low
  * confidence leaves the request exactly as the engine built it. The router
@@ -31,7 +39,7 @@
  * Privacy: with a key set, the prompt text (and, when contextWindow > 0,
  * the user's last few requests, truncated) is sent to the Jev backend. With
  * no key, the engine's built-in classifier answers and nothing leaves the
- * machine. The key comes from the plugin's options; never hardcode it.
+ * machine. The key comes from the plugin's options or TYPESAFE_API_KEY.
  */
 import type { EngineInterface, Register } from 'claude-code'
 import { DEFAULT_POLICY, INTENTS, SPEC_VERSION } from './generated'
@@ -39,19 +47,24 @@ import { DEFAULT_BASE_URL, DEFAULT_MODEL, builtinAnswers, endpoint, parseAnswers
 import {
   KINDS,
   bareCommand,
+  breaker,
   decide,
   describeDecision,
   describeStatus,
+  fnv1a,
   hintText,
+  ledgerRow,
   mainEffortFor,
+  parseMode,
   pendingDecisions,
   recentFrom,
 } from './policy'
-import type { Answers, Decision, Effort, IntentSet, Locale, Policy } from './types'
+import type { Answers, Decision, Effort, IntentSet, LedgerRow, Locale, Mode, Policy } from './types'
 
 const TAG = '[jao]'
 const ROSTER_PREFIX = 'jao-orchestrator:'
 const CONTEXT_CHARS = 160
+const LEDGER_MAX_LINES = 5000
 
 /**
  * The Agent tool's `model` parameter takes only these aliases, and a tool.call
@@ -77,6 +90,13 @@ interface Config {
   timeoutMs: number
   locale: Locale
   intents: IntentSet
+  /** Hash of the question set actually sent, for the ledger. */
+  specHash: string
+  mode: Mode
+  recordStats: boolean
+  ledgerPath: string
+  breakerLimit: number
+  maxSubagentRoutesPerTurn: number
   routeMainEffort: boolean
   routeMainModel: boolean
   routeSubagents: boolean
@@ -98,8 +118,13 @@ interface State {
   turnDecision: Decision | null
   appliedTurnId: string | undefined
   applied: { model?: string; effort?: Effort } | null
+  /** Non-roster Agent calls reclassified in the current turn. */
+  routesThisTurn: number
   recentDecisions: string[]
   subagentCache: Map<string, { model: string; effort: Effort }>
+  breaker: ReturnType<typeof breaker>
+  /** The ledger file once its folder is known; '' until resolved, null when unavailable. */
+  ledgerFile: string | null
 }
 
 function readConfig(options: Record<string, unknown>): Config {
@@ -134,6 +159,7 @@ function readConfig(options: Record<string, unknown>): Config {
     main: { ...DEFAULT_POLICY.main, routeEffort: routeMainEffort, routeModel: routeMainModel },
   }
 
+  const intents = INTENTS[locale]
   return {
     provider,
     forced,
@@ -142,7 +168,13 @@ function readConfig(options: Record<string, unknown>): Config {
     jevModel: text('typesafeModel', DEFAULT_MODEL),
     timeoutMs: number('timeoutMs', 1200),
     locale,
-    intents: INTENTS[locale],
+    intents,
+    specHash: fnv1a(JSON.stringify(intents.questions)),
+    mode: parseMode(options.mode),
+    recordStats: flag('recordStats', false),
+    ledgerPath: text('ledgerPath', ''),
+    breakerLimit: Math.max(1, Math.floor(number('breakerLimit', 3))),
+    maxSubagentRoutesPerTurn: Math.max(0, Math.floor(number('maxSubagentRoutesPerTurn', 4))),
     routeMainEffort,
     routeMainModel,
     routeSubagents: flag('routeSubagents', true),
@@ -155,7 +187,8 @@ function readConfig(options: Record<string, unknown>): Config {
   }
 }
 
-async function isEnabled($: EngineInterface, state: State): Promise<boolean> {
+async function isEnabled($: EngineInterface, config: Config, state: State): Promise<boolean> {
+  if (config.mode === 'off') return false
   if (state.enabled === null) {
     const stored = await $.store.get('jao.enabled')
     state.enabled = stored === undefined ? true : stored !== false
@@ -165,9 +198,7 @@ async function isEnabled($: EngineInterface, state: State): Promise<boolean> {
 
 /**
  * With no `typesafeApiKey` option and `provider` not forced to `builtin`, the
- * TYPESAFE_API_KEY environment variable stands in, once per process. A key
- * the user already exports for other Jev tooling then needs no copying into
- * settings.
+ * TYPESAFE_API_KEY environment variable stands in, once per process.
  */
 async function resolveBackend($: EngineInterface, config: Config, state: State): Promise<void> {
   if (state.envChecked) return
@@ -199,10 +230,12 @@ function announce($: EngineInterface, config: Config, state: State): void {
     config.routeSubagents && 'subagents',
     config.injectHints && 'hints',
   ].filter(Boolean)
-  $.ui.log(`${TAG} JAO ${SPEC_VERSION} ready · ${config.locale} · ${backend} · routing ${switches.join(', ') || 'nothing'}`)
+  $.ui.log(
+    `${TAG} JAO ${SPEC_VERSION} ready · ${config.locale} · ${config.mode} · ${backend} · routing ${switches.join(', ') || 'nothing'}${config.recordStats ? ' · ledger on' : ''}`,
+  )
 }
 
-/** One classification: Jev when a key is set, else the engine's classifier. Null on any failure. */
+/** One classification: Jev when a key is set, else the engine's classifier. Null on any failure; none at all once the breaker is open. */
 async function classify(
   $: EngineInterface,
   config: Config,
@@ -211,6 +244,18 @@ async function classify(
   recent: readonly string[],
 ): Promise<Answers | null> {
   await resolveBackend($, config, state)
+  if (state.breaker.open) return null
+  const fail = (why: string): null => {
+    const opened = state.breaker.failed()
+    if (config.logDecisions) {
+      $.ui.log(
+        opened
+          ? `${TAG} ${why}; ${state.breaker.failures} failures in a row, classifier off for this session (/jao on resets)`
+          : `${TAG} ${why}; leaving the request alone`,
+      )
+    }
+    return null
+  }
   if (config.provider === 'typesafe') {
     try {
       const response = await Promise.race([
@@ -221,25 +266,23 @@ async function classify(
         }),
         $.clock.sleep(config.timeoutMs),
       ])
-      if (!response) {
-        if (config.logDecisions) $.ui.log(`${TAG} classification passed ${config.timeoutMs}ms; leaving the request alone`)
-        return null
-      }
-      if (!response.ok) {
-        if (config.logDecisions) $.ui.log(`${TAG} jev responded ${response.status}; leaving the request alone`)
-        return null
-      }
-      return parseAnswers(response.text)
+      if (!response) return fail(`classification passed ${config.timeoutMs}ms`)
+      if (!response.ok) return fail(`jev responded ${response.status}`)
+      const answers = parseAnswers(response.text)
+      if (!answers) return fail('jev answered in an unexpected shape')
+      state.breaker.succeeded()
+      return answers
     } catch (error) {
-      if (config.logDecisions) $.ui.log(`${TAG} classification failed: ${String(error)}`)
-      return null
+      return fail(`classification failed: ${String(error)}`)
     }
   }
   try {
-    return builtinAnswers(await $.model.classify(request, KINDS))
+    const answers = builtinAnswers(await $.model.classify(request, KINDS))
+    if (!answers) return fail('built-in classifier gave no kind')
+    state.breaker.succeeded()
+    return answers
   } catch (error) {
-    if (config.logDecisions) $.ui.log(`${TAG} built-in classifier failed: ${String(error)}`)
-    return null
+    return fail(`built-in classifier failed: ${String(error)}`)
   }
 }
 
@@ -254,6 +297,86 @@ async function readRecent($: EngineInterface, config: Config): Promise<string[]>
   }
 }
 
+/** Where the ledger lives: the option, else `<config root>/jao/stats.jsonl`. Resolved once; null when neither is known. */
+async function ledgerFile($: EngineInterface, config: Config, state: State): Promise<string | null> {
+  if (state.ledgerFile !== '') return state.ledgerFile
+  if (config.ledgerPath) {
+    state.ledgerFile = config.ledgerPath
+    return state.ledgerFile
+  }
+  try {
+    const info = await $.session.info()
+    const root = info.configRoot
+    state.ledgerFile = root ? `${root.replace(/[\\/]+$/, '')}/jao/stats.jsonl` : null
+  } catch {
+    state.ledgerFile = null
+  }
+  return state.ledgerFile
+}
+
+/** Appends one row to the ledger (read, append, trim to LEDGER_MAX_LINES, write). Failures are logged once and never block. */
+async function appendLedger($: EngineInterface, config: Config, state: State, row: LedgerRow): Promise<void> {
+  const file = await ledgerFile($, config, state)
+  if (!file) return
+  try {
+    let existing = ''
+    try {
+      if (await $.fs.exists(file)) existing = await $.fs.read(file)
+    } catch {
+      existing = ''
+    }
+    const lines = existing ? existing.split('\n').filter((l) => l.trim()) : []
+    lines.push(JSON.stringify(row))
+    const kept = lines.length > LEDGER_MAX_LINES ? lines.slice(lines.length - LEDGER_MAX_LINES) : lines
+    await $.fs.write(file, kept.join('\n') + '\n')
+  } catch (error) {
+    if (config.logDecisions) $.ui.log(`${TAG} ledger write failed (${String(error)}); stats off for this session`)
+    state.ledgerFile = null
+  }
+}
+
+/** A summary of the ledger for /jao stats: counts by kind and placement, hint rate, latency, mode split. */
+async function ledgerSummary($: EngineInterface, config: Config, state: State): Promise<string> {
+  const file = await ledgerFile($, config, state)
+  if (!file) return `${TAG} no ledger location (set ledgerPath)`
+  let text = ''
+  try {
+    if (await $.fs.exists(file)) text = await $.fs.read(file)
+  } catch {
+    return `${TAG} ledger unreadable: ${file}`
+  }
+  const rows: LedgerRow[] = []
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue
+    try {
+      rows.push(JSON.parse(line) as LedgerRow)
+    } catch {
+      // a torn line is skipped
+    }
+  }
+  if (rows.length === 0) return `${TAG} ledger empty: ${file}`
+  const count = (pick: (r: LedgerRow) => string | undefined) => {
+    const c = new Map<string, number>()
+    for (const r of rows) {
+      const k = pick(r) ?? '-'
+      c.set(k, (c.get(k) ?? 0) + 1)
+    }
+    return [...c.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')
+  }
+  const decided = rows.filter((r) => r.decided).length
+  const hinted = rows.filter((r) => r.hinted).length
+  const ms = rows.reduce((s, r) => s + (r.classifyMs || 0), 0) / rows.length
+  const specs = new Set(rows.map((r) => r.specHash)).size
+  return [
+    `JAO ledger: ${rows.length} rows · ${file}`,
+    `decided ${decided}/${rows.length} · hinted ${hinted} · mean classify ${Math.round(ms)} ms · question-set versions ${specs}`,
+    `mode: ${count((r) => r.mode)}`,
+    `kind: ${count((r) => r.kind)}`,
+    `placement: ${count((r) => r.placement)}`,
+    `role: ${count((r) => r.role ?? undefined)}`,
+  ].join('\n')
+}
+
 function remember(state: State, line: string): void {
   state.recentDecisions.push(line)
   if (state.recentDecisions.length > 8) state.recentDecisions.shift()
@@ -263,10 +386,11 @@ function statusText(config: Config, state: State, enabled: boolean): string {
   const p = config.policy
   const last = state.recentDecisions[state.recentDecisions.length - 1]
   return [
-    `JAO ${SPEC_VERSION} · ${enabled ? 'on' : 'off'} · locale ${config.locale}`,
-    `backend: ${config.provider === 'typesafe' ? `typesafe ${config.url} (${config.jevModel})` : 'built-in classifier (advisory only)'}`,
+    `JAO ${SPEC_VERSION} · ${enabled ? 'on' : 'off'} · mode ${config.mode} · locale ${config.locale} · question set ${config.specHash}`,
+    `backend: ${config.provider === 'typesafe' ? `typesafe ${config.url} (${config.jevModel})` : 'built-in classifier (advisory only)'}${state.breaker.open ? ' · BREAKER OPEN (passthrough; /jao on resets)' : ''}`,
     `tiers: fast=${p.tiers.fast} balanced=${p.tiers.balanced} deep=${p.tiers.deep} apex=${p.tiers.apex}${p.apexEnabled ? '' : ' (off)'}`,
-    `switches: mainEffort=${config.routeMainEffort} mainModel=${config.routeMainModel} subagents=${config.routeSubagents} enforceRoster=${config.enforceRoster} hints=${config.injectHints} contextWindow=${config.contextWindow}`,
+    `switches: mainEffort=${config.routeMainEffort} mainModel=${config.routeMainModel} subagents=${config.routeSubagents} enforceRoster=${config.enforceRoster} hints=${config.injectHints} contextWindow=${config.contextWindow} maxSubagentRoutesPerTurn=${config.maxSubagentRoutesPerTurn}`,
+    `ledger: ${config.recordStats ? (state.ledgerFile || '(resolved on first write)') : 'off (recordStats)'}`,
     last ? `last: ${last}` : 'last: none yet',
   ].join('\n')
 }
@@ -281,17 +405,21 @@ export const register: Register = (on, options) => {
     turnDecision: null,
     appliedTurnId: undefined,
     applied: null,
+    routesThisTurn: 0,
     recentDecisions: [],
     subagentCache: new Map(),
+    breaker: breaker(config.breakerLimit),
+    ledgerFile: '',
   }
+  const active = config.mode === 'active'
 
   // --- /jao ----------------------------------------------------------------
   on('session.start', async ($, e, next) => {
     try {
       await $.command.register({
         name: 'jao',
-        description: 'JAO router: status, on, off, last decisions',
-        argumentHint: '[status|on|off|last]',
+        description: 'JAO router: status, on, off, last decisions, stats',
+        argumentHint: '[status|on|off|last|stats]',
       })
     } catch {
       // an engine without command registration still routes
@@ -305,20 +433,24 @@ export const register: Register = (on, options) => {
     const arg = e.args.trim().toLowerCase()
     if (arg === 'on' || arg === 'off') {
       state.enabled = arg === 'on'
+      if (arg === 'on') state.breaker.reset()
       await $.store.set('jao.enabled', state.enabled)
-      return { text: `${TAG} routing ${state.enabled ? 'on' : 'off'}` }
+      return { text: `${TAG} routing ${state.enabled ? 'on' : 'off'}${config.mode === 'off' ? ' (mode is off in options; nothing runs until it is active or shadow)' : ''}` }
     }
     if (arg === 'last') {
       return { text: state.recentDecisions.length ? state.recentDecisions.join('\n') : `${TAG} no decisions yet` }
     }
-    return { text: statusText(config, state, await isEnabled($, state)) }
+    if (arg === 'stats') {
+      return { text: await ledgerSummary($, config, state) }
+    }
+    return { text: statusText(config, state, await isEnabled($, config, state)) }
   })
 
   // --- classify the prompt, decide, hint ----------------------------------
   on('prompt.submit', async ($, e, next) => {
     await resolveBackend($, config, state)
     announce($, config, state)
-    if (!(await isEnabled($, state))) return next(e)
+    if (!(await isEnabled($, config, state))) return next(e)
     // A slash command runs its own skill; a meta delivery is not the user's
     // request; an empty text has nothing to classify. None of them is routed,
     // and the null put keeps an earlier prompt's decision from reaching them.
@@ -333,13 +465,21 @@ export const register: Register = (on, options) => {
     const decision = answers ? decide(answers, config.policy) : null
     const ms = (await $.clock.now()) - startedAt
 
-    pending.put(decision)
-    const line = describeDecision(decision, ms)
+    // In shadow mode the decision is recorded and logged but never applied:
+    // the turn runs as the engine built it.
+    pending.put(active ? decision : null)
+    const line = `${describeDecision(decision, ms)}${active ? '' : ' · shadow'}`
     remember(state, line)
     if (config.logDecisions) $.ui.log(`${TAG} ${line}`)
-    if (!decision) return next(e)
 
-    const hint = config.injectHints ? hintText(decision, config.locale, config.policy, config.hintInline) : null
+    const hint = active && decision && config.injectHints ? hintText(decision, config.locale, config.policy, config.hintInline) : null
+    if (config.recordStats) {
+      await appendLedger($, config, state, ledgerRow({
+        now: startedAt, mode: config.mode, provider: config.provider, specHash: config.specHash,
+        policyVersion: config.policy.version, prompt: e.text, recent: recent.length, classifyMs: ms, decision, hinted: hint !== null,
+      }))
+    }
+    if (!decision) return next(e)
     return next(hint ? { ...e, context: [...(e.context ?? []), hint] } : e)
   })
 
@@ -357,6 +497,7 @@ export const register: Register = (on, options) => {
     state.appliedTurnId = e.turnId
     state.applied = null
     state.turnDecision = decision
+    state.routesThisTurn = 0
     if (!decision) return yield* next(e)
 
     const change: { model?: string; effort?: Effort } = {}
@@ -378,9 +519,9 @@ export const register: Register = (on, options) => {
 
   // --- subagents: the decision for roster roles, a fresh classification otherwise
   on('tool.call', { tool: 'Agent' }, async ($, e, next) => {
-    if (e.tool !== 'Agent' || !config.routeSubagents) return next(e)
+    if (e.tool !== 'Agent' || !config.routeSubagents || !active) return next(e)
     if (e.subagent_type === 'fork') return next(e)
-    if (!(await isEnabled($, state))) return next(e)
+    if (!(await isEnabled($, config, state))) return next(e)
 
     const change: { model?: AgentModel; effort?: Effort } = {}
     const type = e.subagent_type ?? ''
@@ -400,8 +541,17 @@ export const register: Register = (on, options) => {
     }
 
     // Any other subagent: classify its own task and fill what the caller left
-    // out. An explicit model or effort from the caller is respected.
+    // out. An explicit model or effort from the caller is respected, and a
+    // turn reclassifies at most maxSubagentRoutesPerTurn of them.
     if (e.model && e.effort) return next(e)
+    if (state.routesThisTurn >= config.maxSubagentRoutesPerTurn) {
+      if (config.logDecisions && state.routesThisTurn === config.maxSubagentRoutesPerTurn) {
+        $.ui.log(`${TAG} ${config.maxSubagentRoutesPerTurn} subagents routed this turn; leaving the rest alone`)
+      }
+      state.routesThisTurn += 1
+      return next(e)
+    }
+    state.routesThisTurn += 1
     const startedAt = await $.clock.now()
     const answers = await classify($, config, state, e.prompt, [])
     const decision = answers ? decide(answers, config.policy) : null
@@ -428,8 +578,8 @@ export const register: Register = (on, options) => {
   // plugin's $.agent.spawn) reach only this event. A fork inherits its
   // parent's model; a resume keeps the one it started on.
   on('agent.spawn', async ($, e, next) => {
-    if (!config.routeSubagents || e.fork || e.resume) return next(e)
-    if (!(await isEnabled($, state))) return next(e)
+    if (!config.routeSubagents || !active || e.fork || e.resume) return next(e)
+    if (!(await isEnabled($, config, state))) return next(e)
     // A tool.call rewrite could only write an alias; a tier configured as a
     // full model id reaches the spawn through the cache. An alias already on
     // the spawn, or a caller's own model, is kept.

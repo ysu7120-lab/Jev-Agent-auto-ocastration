@@ -1,6 +1,6 @@
 {
   "name": "jao-orchestrator",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "JAO (Jev Agent Auto-Orchestration) reference implementation. Classifies every prompt with TypeSafe's Jev decision model — kind of work, reasoning depth, reading load, risk, prose vs code, topic continuity — and decides where it runs (main loop, a roster subagent, a background subagent, or a new session), on which model tier and at what effort. Korean-first question set with an English set; protects the main session's context by delegating heavy and off-topic work and capping what comes back.",
   "author": { "name": "Jev-Agent-auto-ocastration contributors" },
   "homepage": "https://github.com/ysu7120-lab/Jev-Agent-auto-ocastration",
@@ -32,6 +32,37 @@
       "title": "Jev model",
       "description": "jev-latest, jev-preview, or a versioned id such as jev-1.14.0 for stable results",
       "default": ""
+    },
+    "mode": {
+      "type": "string",
+      "title": "Operating mode",
+      "description": "active applies decisions; shadow classifies and records them (ledger, logs) but changes nothing, for measuring before trusting; off does nothing",
+      "default": "active",
+      "options": ["active", "shadow", "off"]
+    },
+    "recordStats": {
+      "type": "boolean",
+      "title": "Record a decision ledger",
+      "description": "Append one JSONL line per classification (labels, numbers, hashes — never the prompt text) under <config root>/jao/stats.jsonl, for /jao stats and offline analysis",
+      "default": false
+    },
+    "ledgerPath": {
+      "type": "string",
+      "title": "Ledger file path",
+      "description": "Where the ledger is written; empty uses <config root>/jao/stats.jsonl",
+      "default": ""
+    },
+    "breakerLimit": {
+      "type": "number",
+      "title": "Classifier failures before passthrough",
+      "description": "After this many consecutive classifier failures (timeouts, errors) the router stops calling it for the session; /jao on resets",
+      "default": 3
+    },
+    "maxSubagentRoutesPerTurn": {
+      "type": "number",
+      "title": "Subagent reclassifications per turn",
+      "description": "At most this many non-roster Agent calls are classified and routed in one turn; the rest run as called",
+      "default": 4
     },
     "locale": {
       "type": "string",

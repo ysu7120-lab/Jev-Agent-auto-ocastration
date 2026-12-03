@@ -10,7 +10,7 @@
  * file and eval/run_eval.py) can be compared line by line. Both must pass
  * spec/vectors.json.
  */
-import type { Answers, Decision, Effort, Flags, Kind, Locale, Policy, Tier } from './types'
+import type { Answers, Decision, Effort, Flags, Kind, LedgerRow, Locale, Mode, Policy, Tier } from './types'
 
 export const KINDS: readonly Kind[] = ['chat', 'lookup', 'edit', 'build', 'analyze', 'research', 'plan', 'operate']
 
@@ -290,6 +290,94 @@ export function recentFrom(
     texts.push(text.length > chars ? `${text.slice(0, chars)}…` : text)
   }
   return texts.slice(-count).reverse()
+}
+
+/** FNV-1a 32-bit hash as 8 hex chars: enough to tell question-set versions and prompts apart in a ledger, never to recover them. */
+export function fnv1a(text: string): string {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash.toString(16).padStart(8, '0')
+}
+
+export function parseMode(value: unknown): Mode {
+  return value === 'shadow' || value === 'off' ? value : 'active'
+}
+
+export function ledgerRow(input: {
+  now: number
+  mode: Mode
+  provider: 'typesafe' | 'builtin'
+  specHash: string
+  policyVersion: string
+  prompt: string
+  recent: number
+  classifyMs: number
+  decision: Decision | null
+  hinted: boolean
+}): LedgerRow {
+  const d = input.decision
+  const row: LedgerRow = {
+    ts: new Date(input.now).toISOString(),
+    v: 1,
+    mode: input.mode,
+    provider: input.provider,
+    specHash: input.specHash,
+    policyVersion: input.policyVersion,
+    promptHash: fnv1a(input.prompt),
+    promptChars: input.prompt.length,
+    recent: input.recent,
+    classifyMs: Math.round(input.classifyMs),
+    decided: d !== null,
+    hinted: input.hinted,
+  }
+  if (d) {
+    Object.assign(row, {
+      kind: d.kind, kindConf: d.kindConf, depth: d.depth, depthConf: d.depthConf,
+      heavy: d.raw.heavy, risky: d.raw.risky, prose: d.raw.prose, continuity: d.raw.continuity,
+      placement: d.placement, role: d.role, tier: d.tier, effort: d.effort, confirm: d.confirm,
+    })
+  }
+  return row
+}
+
+/**
+ * A circuit breaker for the classifier: after `limit` consecutive failures
+ * the router stops calling it for the rest of the session (passthrough), so a
+ * dead or misconfigured backend costs each turn nothing but one log line.
+ * A success resets the count; `/jao on` closes the breaker again.
+ */
+export function breaker(limit: number): {
+  failed(): boolean
+  succeeded(): void
+  reset(): void
+  readonly open: boolean
+  readonly failures: number
+} {
+  let failures = 0
+  let open = false
+  return {
+    failed() {
+      failures += 1
+      if (failures >= limit) open = true
+      return open
+    },
+    succeeded() {
+      failures = 0
+    },
+    reset() {
+      failures = 0
+      open = false
+    },
+    get open() {
+      return open
+    },
+    get failures() {
+      return failures
+    },
+  }
 }
 
 /**

@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { DEFAULT_POLICY, INTENTS, VECTORS } from '../hooks/generated'
 import { buildQuestions, buildState, parseAnswers, requestBody, builtinAnswers } from '../hooks/jev'
-import { bareCommand, decide, describeDecision, hintText, mainEffortFor, pendingDecisions, recentFrom } from '../hooks/policy'
+import { bareCommand, breaker, decide, describeDecision, fnv1a, hintText, ledgerRow, mainEffortFor, parseMode, pendingDecisions, recentFrom } from '../hooks/policy'
 import type { Answers, Decision } from '../hooks/types'
 
 const policy = DEFAULT_POLICY
@@ -199,6 +199,60 @@ test('recent requests are the last user rows, newest first, cut to length', () =
   expect(recent[0]).toBe('마지막 요청')
   expect(recent[1]?.length).toBe(161)
   expect(recentFrom(rows, 0, 160).length).toBe(0)
+})
+
+// --- P0: mode, ledger, safeguards ------------------------------------------------
+
+test('the mode option falls back to active for anything but shadow or off', () => {
+  expect(parseMode('shadow')).toBe('shadow')
+  expect(parseMode('off')).toBe('off')
+  expect(parseMode('active')).toBe('active')
+  expect(parseMode(undefined)).toBe('active')
+  expect(parseMode('bogus')).toBe('active')
+})
+
+test('the hash is stable, short, and differs between question sets and prompts', () => {
+  expect(fnv1a('a')).toBe(fnv1a('a'))
+  expect(fnv1a('a').length).toBe(8)
+  expect(fnv1a(JSON.stringify(INTENTS.ko.questions))).not.toBe(fnv1a(JSON.stringify(INTENTS.en.questions)))
+  expect(fnv1a('회원가입 API')).not.toBe(fnv1a('회원가입 API '))
+})
+
+test('a ledger row carries labels, numbers and hashes but never the prompt text', () => {
+  const decision = decide(parseAnswers(typesafeResponse()) as Answers, policy)
+  const prompt = '회원가입 API에 이메일 인증 기능 추가해줘'
+  const row = ledgerRow({
+    now: 1700000000000, mode: 'shadow', provider: 'typesafe', specHash: 'abcd1234', policyVersion: '0.1.0',
+    prompt, recent: 4, classifyMs: 190.4, decision, hinted: false,
+  })
+  const text = JSON.stringify(row)
+  expect(text.includes('회원가입')).toBe(false)
+  expect(row.promptHash).toBe(fnv1a(prompt))
+  expect(row.promptChars).toBe(prompt.length)
+  expect(row.kind).toBe('build')
+  expect(row.placement).toBe('delegate')
+  expect(row.role).toBe('worker')
+  expect(row.classifyMs).toBe(190)
+  expect(row.decided).toBe(true)
+  expect(row.mode).toBe('shadow')
+  const none = ledgerRow({ now: 0, mode: 'active', provider: 'builtin', specHash: 'x', policyVersion: '0.1.0', prompt: 'hi', recent: 0, classifyMs: 5, decision: null, hinted: false })
+  expect(none.decided).toBe(false)
+  expect('kind' in none).toBe(false)
+})
+
+test('the breaker opens after the configured failures, a success resets the count, and on resets the breaker', () => {
+  const b = breaker(3)
+  expect(b.failed()).toBe(false)
+  expect(b.failed()).toBe(false)
+  b.succeeded()
+  expect(b.failures).toBe(0)
+  expect(b.failed()).toBe(false)
+  expect(b.failed()).toBe(false)
+  expect(b.failed()).toBe(true)
+  expect(b.open).toBe(true)
+  b.reset()
+  expect(b.open).toBe(false)
+  expect(b.failures).toBe(0)
 })
 
 test('a decision waits for exactly one turn; two waiting prompts route neither', () => {
