@@ -84,7 +84,7 @@ import type { AgentNote } from './ui-text'
 const TAG = '[jao]'
 const ROSTER_PREFIX = 'jao-orchestrator:'
 /** The plugin's own version (plugin.json); SPEC_VERSION is the standard's. */
-const PLUGIN_VERSION = '0.4.0'
+const PLUGIN_VERSION = '0.4.1'
 const CONTEXT_CHARS = 160
 const LEDGER_MAX_LINES = 5000
 const AGENT_NOTES_MAX = 200
