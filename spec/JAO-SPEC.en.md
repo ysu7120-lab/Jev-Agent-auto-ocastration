@@ -45,7 +45,7 @@ Kinds: `chat` (small talk) · `lookup` (one fact) · `edit` (local change to som
 
 Writing rule: describe options by the work to be done, never by topic; state the tie-break ("the nature that accounts for most of the work") in the instructions; give language-specific cue phrases as examples.
 
-Measured (2026-11-29, jev-1.14.0, 40 Korean prompts across dev, business, writing, personal): kind accuracy 40/40, mean confidence 0.98, 187 ms mean latency, ~930 input tokens per call. See `eval/report.ko.md`.
+Measured (2026-11-29, jev-1.14.0, 40 Korean prompts across dev, business, writing, personal): kind accuracy 40/40, mean confidence 0.98, 187 ms mean latency. See `eval/report.ko.md`. Cost (2026-12-02, `eval/run_cost.py`): the question set is a fixed ~1,900 input tokens (English set ~1,400), the four recent requests add 193, and the prompt adds ~700 per 1,000 Korean characters; a typical turn is 2,116 tokens ≈ $0.00009, 1,000 routings ≈ $0.09, and a 12,000-character request (the plugin's cap) is $0.00043. Latency is 190–240 ms regardless of length. See `eval/cost-report.md`.
 
 ## 4. Roster
 

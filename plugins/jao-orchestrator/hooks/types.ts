@@ -126,6 +126,39 @@ export interface Decision {
   raw: Answers
 }
 
+/** The router's operating mode: `active` applies decisions, `shadow` only classifies and records them, `off` does nothing. */
+export type Mode = 'active' | 'shadow' | 'off'
+
+/** One line of the decision ledger (JAO-SPEC §10, MEASUREMENT.md step 1): labels and numbers only, never the user's text. */
+export interface LedgerRow {
+  ts: string
+  v: 1
+  mode: Mode
+  provider: 'typesafe' | 'builtin'
+  specHash: string
+  policyVersion: string
+  promptHash: string
+  promptChars: number
+  recent: number
+  classifyMs: number
+  decided: boolean
+  kind?: Kind
+  kindConf?: number | null
+  depth?: number | null
+  depthConf?: number | null
+  heavy?: number | null
+  risky?: number | null
+  prose?: number | null
+  continuity?: number | null
+  placement?: Placement
+  role?: Role | null
+  tier?: Tier
+  effort?: Effort
+  confirm?: boolean
+  hinted: boolean
+  mainEffort?: Effort | null
+}
+
 export interface JevQuestion {
   type: 'choice' | 'score' | 'noul'
   instructions: string

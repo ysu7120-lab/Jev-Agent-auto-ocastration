@@ -12,7 +12,9 @@ Claude Code mod that routes every request by **intent**, not by model name: it a
 | `turn.step` | Sets the main loop's effort for the turn (down on light or delegation turns, up on deep ones; asymmetric confidence bars) | `routeMainEffort` |
 | `tool.call` (Agent) | Pins the decision's model and effort on `jao-orchestrator:*` roster agents; classifies any other subagent's task and fills in a missing model/effort | `routeSubagents`, `enforceRoster` |
 | `agent.spawn` | Sets the model of spawns no Agent call made (workflow agents) | `routeSubagents` |
-| `/jao` | `status` · `on` · `off` · `last` | — |
+| `/jao` | `status` · `on` · `off` · `last` · `stats` | — |
+
+**Modes** (`mode`): `active` applies decisions; `shadow` classifies, logs and records every decision but changes nothing, so you can measure the router before trusting it; `off` does nothing. **Ledger** (`recordStats`): one JSONL line per classification under `<config root>/jao/stats.jsonl` with the question-set hash, policy version, prompt hash and length (never the text), the answers, the decision and whether a hint was attached; `/jao stats` summarises it. **Safeguards**: after `breakerLimit` consecutive classifier failures the router stops calling it for the session (`/jao on` resets); at most `maxSubagentRoutesPerTurn` non-roster Agent calls are reclassified per turn; a resumed agent keeps its model; the main model is never swapped.
 
 Ships four roster agents (`scout` haiku/low, `worker` sonnet/medium, `expert` opus/high, `writer` sonnet/medium for Korean writing) and the `jao` skill, which teaches the main model the delegation brief and hand-back protocol.
 
@@ -57,6 +59,11 @@ Options live under `pluginConfigs` in `~/.claude/settings.json`, keyed by the pl
 | `typesafeApiKey` | — | Key for api.typesafe.ai (sensitive); empty falls back to the `TYPESAFE_API_KEY` environment variable |
 | `provider` | `auto` | `auto` · `typesafe` · `builtin` |
 | `typesafeBaseUrl` / `typesafeModel` | api.typesafe.ai / `jev-latest` | A Jev-compatible endpoint; pin `jev-1.14.0` for stable results |
+| `mode` | `active` | `active` · `shadow` (classify and record only) · `off` |
+| `recordStats` | `false` | Append a decision ledger (labels, numbers, hashes only) to `ledgerPath` or `<config root>/jao/stats.jsonl` |
+| `ledgerPath` | — | Ledger file override |
+| `breakerLimit` | `3` | Consecutive classifier failures before the router goes passthrough for the session |
+| `maxSubagentRoutesPerTurn` | `4` | Non-roster Agent calls reclassified per turn |
 | `locale` | `ko` | Question set and hint language (`ko` or `en`) |
 | `fastModel` / `balancedModel` / `deepModel` / `apexModel` | haiku / sonnet / opus / fable | Tier → model alias or id |
 | `apexEnabled` | `false` | Let depth ≥ 2.5 reach the apex tier (may bill extra-usage credit on subscriptions) |
