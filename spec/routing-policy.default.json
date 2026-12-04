@@ -62,7 +62,7 @@
   "roles": {
     "scout":  { "agent": "jao-orchestrator:scout",  "purpose": "읽기 전용 탐색·조사·조회. 압축된 브리프를 돌려준다.", "defaultTier": "fast",     "defaultEffort": "low" },
     "worker": { "agent": "jao-orchestrator:worker", "purpose": "명세가 분명한 구현·편집. 변경 요약과 검증 결과를 돌려준다.", "defaultTier": "balanced", "defaultEffort": "medium" },
-    "expert": { "agent": "jao-orchestrator:expert", "purpose": "원인 분석·리뷰·비교 검토. 근거와 결론을 돌려준다.", "defaultTier": "deep",     "defaultEffort": "high" },
+    "expert": { "agent": "jao-orchestrator:expert", "purpose": "원인 분석·리뷰·비교 검토·데이터 분석. 근거와 결론을 돌려주고, 산출물은 새 파일로 저장해 경로를 돌려준다. 기존 파일은 바꾸지 않는다.", "defaultTier": "deep",     "defaultEffort": "high" },
     "writer": { "agent": "jao-orchestrator:writer", "purpose": "한국어 문서·보고서·이메일·번역 작성. 완성 원고를 파일로 저장하고 위치를 돌려준다.", "defaultTier": "balanced", "defaultEffort": "medium" }
   },
   "handback": {

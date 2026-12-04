@@ -38,7 +38,7 @@ JAO 는 요청을 **보내기 전에 200 ms 안에 분류** 하고, 가벼운 �
 | `operate` 실행 | 메인 (위험하면 확인 먼저) | — | "prod DB 삭제해" |
 | 주제가 바뀐 실질 작업 | **새 세션 권고** | — | 연속성 < 0.3 |
 
-역할 로스터: `scout`(haiku/low, 읽기 전용) · `worker`(sonnet/medium) · `expert`(opus/high, 변경 금지) · `writer`(sonnet/medium, 한국어 문서 전담). 요청의 추론 깊이에 따라 티어와 effort 가 위아래로 움직입니다.
+역할 로스터: `scout`(haiku/low, 읽기 전용) · `worker`(sonnet/medium) · `expert`(opus/high, 기존 파일 변경 금지·산출물은 새 파일) · `writer`(sonnet/medium, 한국어 문서 전담). 요청의 추론 깊이에 따라 티어와 effort 가 위아래로 움직입니다.
 
 ## 한국어 실측
 
