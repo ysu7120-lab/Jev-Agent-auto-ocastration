@@ -299,7 +299,7 @@ export const DEFAULT_POLICY: Policy = {
     },
     "expert": {
       "agent": "jao-orchestrator:expert",
-      "purpose": "원인 분석·리뷰·비교 검토. 근거와 결론을 돌려준다.",
+      "purpose": "원인 분석·리뷰·비교 검토·데이터 분석. 근거와 결론을 돌려주고, 산출물은 새 파일로 저장해 경로를 돌려준다. 기존 파일은 바꾸지 않는다.",
       "defaultTier": "deep",
       "defaultEffort": "high"
     },

@@ -53,10 +53,10 @@ Measured (2026-11-29, jev-1.14.0, 40 Korean prompts across dev, business, writin
 |---|---|---|---|
 | `scout` | read-only exploration, research, lookup; returns a compressed brief | fast / low | read, search, web, MCP connectors (no file writes or outbound sends) |
 | `worker` | well-specified implementation and edits; returns change summary + verification | balanced / medium | all |
-| `expert` | root-cause analysis, review, comparison; returns evidence + conclusion; never edits | deep / high | read, search, run, MCP connectors (no file changes or outbound sends) |
+| `expert` | root-cause analysis, review, comparison, data analysis; returns evidence + conclusion; saves any artifact (table, chart, figures file) as a new file and returns the path | deep / high | read, search, run, write new files, MCP connectors (no changes to existing files, no outbound sends) |
 | `writer` | documents, reports, email, translation (Korean-first); saves the draft and returns the path | balanced / medium | read, write, MCP document tools (no shell, no outbound sends) |
 
-The four roles are defaults: the policy's `roles` map defines the set, and a domain pack adds roles there and points to them from `kinds.<k>.role` / `roleWhen`. Step 4 tries `roleWhen` in the order prose → heavy → deep → offTopic and applies only the first that is true; a role missing from `roles` yields role = null, agent = null, and a delegate/background placement drops to inline (nobody to delegate to means no delegation, never a substitute role). The hook treats every agent named in `roles` as roster. Roster agents inherit MCP connector tools; read-only is kept by denying file tools plus a prompt rule against outbound sends (D-007).
+The four roles are defaults: the policy's `roles` map defines the set, and a domain pack adds roles there and points to them from `kinds.<k>.role` / `roleWhen`. Step 4 tries `roleWhen` in the order prose → heavy → deep → offTopic and applies only the first that is true; a role missing from `roles` yields role = null, agent = null, and a delegate/background placement drops to inline (nobody to delegate to means no delegation, never a substitute role). The hook treats every agent named in `roles` as roster. Roster agents inherit MCP connector tools; read-only is kept by denying file tools plus a prompt rule against outbound sends (D-007). `expert` never changes an existing file (Edit denied) but may write analysis artifacts as new files; there is no fifth analyst role (D-009).
 
 The decision's model/effort override the role defaults at call time.
 
