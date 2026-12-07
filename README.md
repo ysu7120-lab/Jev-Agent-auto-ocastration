@@ -1,8 +1,10 @@
 # JAO — Jev Agent Auto-Orchestration
 
-> 의도 분류 모델 **Jev** 로 요청마다 *어디서 · 누가 · 어떤 모델 · 얼마나 깊게* 처리할지 자동으로 정해,
-> 구독형 Claude 의 **토큰을 아끼고 메인 대화의 컨텍스트를 지키는** 표준과 Claude Code 참조 구현.
-> 출발점은 **한국어** 입니다: Jev 라우팅은 영어·코딩 기준 설명문만 있었고 한국어 정확도는 '미확인'이었습니다. JAO 는 한국어 질문 세트를 분류의 정의로 삼고 한국어로 실측했습니다.
+> **구독형 Claude의 토큰은 아끼고 메인 대화의 컨텍스트는 깔끔하게 유지할 수 없을까요?**
+>
+> 의도 분류 모델 Jev를 통해 요청마다 '어디서·누가·어떤 모델로·얼마나 깊게' 처리할지 자동으로 결정하는 표준과 Claude Code 참조 구현을 소개합니다.
+>
+> 시작점은 '한국어'였습니다. 기존 Jev 라우팅은 영어와 코딩 기준의 설명문만 존재해 한국어 정확도는 미확인의 영역이었기 때문입니다. 이에 JAO는 한국어 질문 세트 자체를 분류의 정의로 삼고, 한국어 기반 실측을 통해 이를 검증했습니다.
 
 표준 문서: [spec/JAO-SPEC.md](spec/JAO-SPEC.md) · 플러그인: [plugins/jao-orchestrator](plugins/jao-orchestrator/README.md) · 측정: [docs/MEASUREMENT.md](docs/MEASUREMENT.md) · 설계 결정: [docs/DECISIONS.md](docs/DECISIONS.md) · 기존 라우터와 비교: [docs/COMPARISON.md](docs/COMPARISON.md)
 
@@ -120,13 +122,19 @@ JAO 가 모델 라우터가 아니라 오케스트레이션인 이유는 **요�
 
 ## 어떻게 동작하나
 
+```mermaid
+flowchart LR
+    U["사용자 프롬프트"] --> J["Jev 분류<br/>6개 질문 병렬 · 3표본 평균<br/>약 190 ms · $0.00008"]
+    J --> P["라우팅 정책<br/>kind · depth · heavy · risky · continuity<br/>→ 배치 · 역할 · 티어 · effort"]
+    P --> H["훅이 적용<br/>모델 · effort 전환<br/>메인에 숨은 힌트"]
+    H --> I["이 대화에서 처리<br/>haiku · sonnet · 메인 모델"]
+    H --> D["서브에이전트 위임<br/>scout · worker · expert · writer<br/>15줄 요약만 돌려받음"]
+    H --> B["백그라운드 조사<br/>scout"]
+    H --> S["새 세션 제안<br/>주제가 바뀐 실질 작업"]
+    J -. "시간 초과 · 저신뢰" .-> F["평소처럼 처리<br/>fail-open"]
 ```
-프롬프트 ─► Jev 분류 (1회 호출, 6개 질문 병렬, 3표본 평균, ~190 ms)
-             kind(8종) · depth(0~3) · heavy · risky · prose · continuity
-        ─► 라우팅 정책 ─► 배치 · 역할 · 모델 티어 · effort · 이번 턴의 메인 모델
-        ─► 메인 모델에 숨은 힌트: "jao-orchestrator:worker 에 sonnet/high 로 위임하고 15줄 요약만 받으라"
-        ─► 훅이 메인 모델·메인 effort 와 서브에이전트 호출의 model/effort 를 실제로 적용
-```
+
+분류 한 번으로 **어디서**(이 대화 · 서브에이전트 · 백그라운드 · 새 세션), **누가**(역할), **어떤 모델로**(티어), **얼마나 깊게**(effort) 처리할지 정하고, 훅이 그 결정을 실제 모델·effort 에 반영합니다. 분류가 늦거나 불확실하면 아무것도 바꾸지 않습니다.
 
 | 요청 성격 (kind) | 기본 배치 | 담당 | 예 |
 |---|---|---|---|
