@@ -2,9 +2,7 @@
 
 > **구독형 Claude의 토큰은 아끼고 메인 대화의 컨텍스트는 깔끔하게 유지할 수 없을까요?**
 >
-> 의도 분류 모델 Jev를 통해 요청마다 '어디서·누가·어떤 모델로·얼마나 깊게' 처리할지 자동으로 결정하는 표준과 Claude Code 참조 구현을 소개합니다.
->
-> 시작점은 '한국어'였습니다. 기존 Jev 라우팅은 영어와 코딩 기준의 설명문만 존재해 한국어 정확도는 미확인의 영역이었기 때문입니다. 이에 JAO는 한국어 질문 세트 자체를 분류의 정의로 삼고, 한국어 기반 실측을 통해 이를 검증했습니다.
+> 의도 분류 모델 Jev를 통해 요청마다 '어디서·누가·어떤 모델로·얼마나 깊게' 처리할지 자동으로 결정하는 한국어를 학습한 Jev-auto-Agent-Ocastration(JAO)를 소개합니다.
 
 표준 문서: [spec/JAO-SPEC.md](spec/JAO-SPEC.md) · 플러그인: [plugins/jao-orchestrator](plugins/jao-orchestrator/README.md) · 측정: [docs/MEASUREMENT.md](docs/MEASUREMENT.md) · 설계 결정: [docs/DECISIONS.md](docs/DECISIONS.md) · 기존 라우터와 비교: [docs/COMPARISON.md](docs/COMPARISON.md)
 
