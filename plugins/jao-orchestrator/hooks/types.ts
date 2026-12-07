@@ -176,7 +176,7 @@ export interface Decision {
 /** The router's operating mode: `active` applies decisions, `shadow` only classifies and records them, `off` does nothing. */
 export type Mode = 'active' | 'shadow' | 'off'
 
-/** One line of the decision ledger (JAO-SPEC §10, MEASUREMENT.md step 1): labels and numbers only, never the user's text. */
+/** One line of the decision ledger (MEASUREMENT.md step 1): labels and numbers only, never the user's text. */
 export interface LedgerRow {
   ts: string
   v: 1
