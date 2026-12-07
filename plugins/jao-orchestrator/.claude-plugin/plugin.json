@@ -6,7 +6,7 @@
     "name": "Jev-Agent-auto-ocastration contributors"
   },
   "homepage": "https://github.com/ysu7120-lab/Jev-Agent-auto-ocastration",
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "types": "./types/index.d.ts",
   "keywords": [
     "mod",

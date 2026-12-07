@@ -126,4 +126,4 @@ claude plugin validate plugins/jao-orchestrator
 
 The repository carries only what the plugin needs to run (the `spec/` standard, the plugin, the docs). Tests, the measurement harness and raw results stay local.
 
-MIT. Part of [Jev-Agent-auto-ocastration](../../README.md).
+[PolyForm Noncommercial 1.0.0](../../LICENSE): free for personal, research and noncommercial-organization use; **no commercial use** without a separate agreement with the copyright holder. Part of [Jev-Agent-auto-ocastration](../../README.md).

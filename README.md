@@ -240,4 +240,4 @@ JAO 는 Claude Code 전용이 아닙니다. 필요한 훅은 네 가지입니다
 
 ## 라이선스
 
-MIT. 분류 백엔드 [Jev](https://typesafe.ai/blog/introducing-system-one-models-and-jev) 는 TypeSafe AI 의 서비스입니다. 이 프로젝트는 [claude-code-templates 의 jev-model-router](https://www.aitmpl.com/component/mods/productivity/jev-model-router) 에서 fail-open·비대칭 임계값 원칙을 이어받았고, 메인 모델 전환은 측정을 거쳐 "내려갈 때만, 가드와 함께" 열었습니다.
+[PolyForm Noncommercial 1.0.0](LICENSE). 개인·학습·연구·비영리 조직의 사용과 수정·재배포는 자유이고, **상업적 사용은 허용하지 않습니다**. 상업적 이용은 저작권자와 별도 계약이 필요합니다. 재배포 시 LICENSE 의 Required Notice 줄을 함께 전달해야 합니다. 분류 백엔드 [Jev](https://typesafe.ai/blog/introducing-system-one-models-and-jev) 는 TypeSafe AI 의 서비스입니다. 이 프로젝트는 [claude-code-templates 의 jev-model-router](https://www.aitmpl.com/component/mods/productivity/jev-model-router) 에서 fail-open·비대칭 임계값 원칙을 이어받았고, 메인 모델 전환은 측정을 거쳐 "내려갈 때만, 가드와 함께" 열었습니다.
