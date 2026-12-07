@@ -2,7 +2,7 @@
 
 > **구독형 Claude의 토큰은 아끼고 메인 대화의 컨텍스트는 깔끔하게 유지할 수 없을까요?**
 >
-> 의도 분류 모델 Jev를 통해 요청마다 '어디서·누가·어떤 모델로·얼마나 깊게' 처리할지 자동으로 결정하는 한국어를 학습한 Jev-auto-Agent-Ocastration(JAO)를 소개합니다.
+> 의도 분류 모델 Jev로 질문에 맞는 모델을 자동 결정하고 세션을 분리합니다. 이를 통해 토큰을 아끼고 메인 컨텍스트를 지키는 표준을 정의하고 구현했습니다. 영어·코딩 기준만 있던 기존 Jev 라우팅의 한계를 넘어, 한국어 질문 세트를 분류의 정의로 삼고 한국어로 직접 실측했습니다. 직접 쓰고 줄이고 유지해 보세요.
 
 표준 문서: [spec/JAO-SPEC.md](spec/JAO-SPEC.md) · 플러그인: [plugins/jao-orchestrator](plugins/jao-orchestrator/README.md) · 측정: [docs/MEASUREMENT.md](docs/MEASUREMENT.md) · 설계 결정: [docs/DECISIONS.md](docs/DECISIONS.md) · 기존 라우터와 비교: [docs/COMPARISON.md](docs/COMPARISON.md)
 
