@@ -6,6 +6,53 @@
 
 표준 문서: [spec/JAO-SPEC.md](spec/JAO-SPEC.md) · 플러그인: [plugins/jao-orchestrator](plugins/jao-orchestrator/README.md) · 측정: [docs/MEASUREMENT.md](docs/MEASUREMENT.md) · 설계 결정: [docs/DECISIONS.md](docs/DECISIONS.md) · 기존 라우터와 비교: [docs/COMPARISON.md](docs/COMPARISON.md)
 
+## 한눈에 보기
+
+**JAO 는 프롬프트를 보내기 전에 Jev 로 한 번 분류(~190 ms · $0.00008)해, 요청마다 어디서·누가·어떤 모델·얼마나 깊게 처리할지 정합니다.** 한국어 요청을 기준으로 만들고 한국어로 실측했습니다.
+
+- **가벼운 턴은 가벼운 모델로.** fable·opus 메인에서도 인사·간단한 질문은 haiku, 보통 수정·작성은 sonnet 이 맡고, 어려운 질문은 사용자가 고른 모델이 그대로 답합니다.
+- **읽기는 밖에서.** 많이 읽는 일은 서브에이전트가 읽고 15줄 요약만 돌려주며, 주제가 바뀐 작업은 새 세션을 제안합니다.
+- **분석은 위로.** 원인 분석·리뷰는 메인 이상의 모델로 올리거나 추론을 xhigh 로 올립니다.
+- **성과.** 가벼운 세션 총비용 **−33%**, 첫 턴 **−98%**, 답 품질 차이 없음(사람 판정), 한국어 분류 **40/40**.
+
+바로 쓰려면 아래 「설치와 시작」 세 줄이면 됩니다.
+
+---
+
+## 설치와 시작 (Claude Code 플러그인)
+
+터미널 세션에서:
+
+```
+/plugin install jao-orchestrator --marketplace ysu7120-lab/Jev-Agent-auto-ocastration
+```
+
+데스크톱 앱: 프롬프트 옆 **+** → **Plugins** → **Add marketplace** 에 `ysu7120-lab/Jev-Agent-auto-ocastration` → **Add plugin**.
+개발 중이라면 `claude --plugin-dir plugins/jao-orchestrator`.
+
+설정은 `~/.claude/settings.json` 의 `pluginConfigs` 에 둡니다(마켓플레이스 설치 시 키는 `jao-orchestrator@jao`, `--plugin-dir` 는 `jao-orchestrator`):
+
+```json
+{
+  "pluginConfigs": {
+    "jao-orchestrator@jao": {
+      "typesafeApiKey": "<console.typesafe.ai 에서 발급>",
+      "locale": "ko"
+    }
+  }
+}
+```
+
+키는 `typesafeApiKey` 대신 환경 변수 `TYPESAFE_API_KEY` 로 줘도 됩니다. TypeSafe 키가 없으면 Claude Code 내장 분류기로 동작하되 **권고와 상향만** 합니다(신뢰도가 없어 하향·강제는 하지 않음). 전체 옵션은 [플러그인 README](plugins/jao-orchestrator/README.md).
+
+세션 안에서 `/jao status` · `/jao last` · `/jao stats` · `/jao band` · `/jao off`. 라우팅 결정은 프롬프트 위 밴드와 Agent 행에 사람 말로 표시됩니다.
+
+**시작하기**
+
+1. 위 명령으로 설치하고 `~/.claude/settings.json` 에 `typesafeApiKey`(또는 환경 변수 `TYPESAFE_API_KEY`)를 둡니다.
+2. 새 세션을 엽니다. 설치·갱신은 다음 세션부터 적용됩니다.
+3. 한국어로 평소처럼 요청합니다. 프롬프트 위 밴드와 Agent 행에 결정이 사람 말로 보이고, `/jao status` 로 상태를 확인합니다.
+
 ---
 
 ## 왜 필요한가
@@ -132,34 +179,6 @@ JAO 는 반대로 갑니다.
 - **sonnet 메인 사용자**는 expert 위임으로 어려운 분석 턴의 품질을 opus 수준으로 올리면서 메인 컨텍스트를 절반 이하로 유지할 수 있습니다.
 - **처음에는 관찰부터.** `mode: "shadow"` 와 `recordStats: true` 로 결정만 기록하고 `/jao stats` 로 전환·복귀·위임 횟수를 본 뒤 켜세요. 원장(`~/.claude/jao/stats.jsonl`)에 프롬프트 원문은 저장되지 않습니다.
 - **이전 동작(메인 모델 불변, effort 만 조절)** 이 필요하면 `routeMainModel: false`.
-
-## 설치 (Claude Code 플러그인)
-
-터미널 세션에서:
-
-```
-/plugin install jao-orchestrator --marketplace ysu7120-lab/Jev-Agent-auto-ocastration
-```
-
-데스크톱 앱: 프롬프트 옆 **+** → **Plugins** → **Add marketplace** 에 `ysu7120-lab/Jev-Agent-auto-ocastration` → **Add plugin**.
-개발 중이라면 `claude --plugin-dir plugins/jao-orchestrator`.
-
-설정은 `~/.claude/settings.json` 의 `pluginConfigs` 에 둡니다(마켓플레이스 설치 시 키는 `jao-orchestrator@jao`, `--plugin-dir` 는 `jao-orchestrator`):
-
-```json
-{
-  "pluginConfigs": {
-    "jao-orchestrator@jao": {
-      "typesafeApiKey": "<console.typesafe.ai 에서 발급>",
-      "locale": "ko"
-    }
-  }
-}
-```
-
-키는 `typesafeApiKey` 대신 환경 변수 `TYPESAFE_API_KEY` 로 줘도 됩니다. TypeSafe 키가 없으면 Claude Code 내장 분류기로 동작하되 **권고와 상향만** 합니다(신뢰도가 없어 하향·강제는 하지 않음). 전체 옵션은 [플러그인 README](plugins/jao-orchestrator/README.md).
-
-세션 안에서 `/jao status` · `/jao last` · `/jao stats` · `/jao band` · `/jao off`. 라우팅 결정은 프롬프트 위 밴드와 Agent 행에 사람 말로 표시됩니다.
 
 ## 저장소 구성
 
