@@ -78,6 +78,19 @@ export interface RoleSpec {
   purpose: string
   defaultTier: Tier
   defaultEffort: Effort
+  /** D-010: when delegating to this role, its tier is at least the main model's tier. */
+  tierAtLeastMain?: boolean
+  /** D-010: when the main model is already the top tier, do this instead of delegating (the main loop's effort is raised). */
+  whenMainIsTop?: { placement: 'inline'; effort: Effort }
+}
+
+/** What the router knows about the main loop when it decides (JAO-SPEC §5 input C). */
+export interface Current {
+  mainEffort?: string | number
+  /** The main loop's model id or alias; null/undefined when not yet seen (the D-010 rules then do not apply). */
+  mainModel?: string | null
+  /** The model the previous turn actually ran on (after any §5 10a switch); null/undefined before the first turn. Used by §5 10b. */
+  prevMainModel?: string | null
 }
 
 export interface Policy {
@@ -97,10 +110,31 @@ export interface Policy {
       lightKinds: readonly Kind[]
       lightPlacement: Placement
     }
+    /** D-011 option: a kind's own delegate/background placement holds only when the request is heavy (flag-driven delegation is unchanged). */
+    delegate?: { baseRequiresHeavy: boolean }
   }
-  main: { routeEffort: boolean; routeModel: boolean; delegateEffort: Effort }
+  main: {
+    routeEffort: boolean
+    routeModel: boolean
+    delegateEffort: Effort
+    /** D-013 option (§5 10a): with routeModel on, switch the main model only to a tier below the current one and never on a deep turn. */
+    modelSwitchGuard?: boolean
+    /** D-015 option (§5 10b): an undecided turn keeps the previous turn's lower model instead of returning to the main's, when depth is shallow. */
+    stickyModel?: boolean
+    /** §5 10b: keep the lower model only while answers.depth < this (default 1.0). */
+    stickyMaxDepth?: number
+    /** §5 10b: never keep a model below this tier on an undecided turn (default balanced). */
+    stickyFloorTier?: Tier
+  }
   roles: Record<string, RoleSpec>
-  handback: { maxLines: number; preferPathsOverContent: boolean }
+  handback: {
+    maxLines: number
+    preferPathsOverContent: boolean
+    /** D-011 option: a compliant handback is relayed as is under a one-line lead-in instead of being rewritten. */
+    relayVerbatim?: boolean
+  }
+  /** D-011 option: short approvals ("네, 시작") send the assistant's last proposal as `state.offer` so the classifier judges the approved work. */
+  approval?: { sendOffer: boolean; maxChars: number }
 }
 
 export interface Flags {
@@ -128,6 +162,8 @@ export interface Decision {
   agent: string | null
   /** Set when the rule named a role the policy's `roles` map does not define; role and agent are then null (fail-open). */
   unknownRole?: string
+  /** D-010: the main model was already the top tier, so the work stays inline at a raised effort instead of going to the role. */
+  mainIsTop?: boolean
   tier: Tier
   /** The model alias for `tier` under the policy's tier map. */
   model: string
@@ -168,6 +204,10 @@ export interface LedgerRow {
   confirm?: boolean
   hinted: boolean
   mainEffort?: Effort | null
+  /** The assistant's last proposal was sent as `state.offer` (approval option). */
+  offer?: boolean
+  /** Classification samples averaged for this row (classifySamples), present when more than one. */
+  samples?: number
 }
 
 export interface JevQuestion {
@@ -183,11 +223,15 @@ export interface IntentSet {
   locale: Locale
   jev_model: string
   questions: Record<string, JevQuestion>
+  /** Words a short approval starts with, in this locale (D-011 approval option). */
+  approval_cues?: readonly string[]
 }
 
 export interface Vector {
   id: string
   answers: Answers
-  current: { mainEffort?: string }
+  current: { mainEffort?: string; mainModel?: string }
+  /** Optional policy patch laid over the default policy for this case (objects merge, values replace). */
+  policy?: Record<string, unknown>
   expect: Record<string, unknown>
 }

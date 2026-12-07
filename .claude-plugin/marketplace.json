@@ -9,7 +9,7 @@
       "name": "jao-orchestrator",
       "source": "./plugins/jao-orchestrator",
       "description": "Reference implementation of the JAO standard (conformance L2): Jev classification on every prompt, hidden routing hints, main-loop effort routing, model/effort enforcement on subagents, a four-role roster and the /jao command.",
-      "version": "0.5.0",
+      "version": "0.8.0",
       "category": "productivity",
       "keywords": ["routing", "orchestration", "jev", "korean", "subagents"]
     }

@@ -21,5 +21,14 @@ Thumbs.db
 *.swp
 *.log
 
-# local eval outputs (keep the committed report.*.md examples; ignore scratch runs)
-eval/out/
+# 저장소에는 플러그인 작동에 필요한 것만 올린다 (표준 spec/ · 플러그인 · 문서).
+# 측정 하네스·픽스처·원자료·테스트·분석 스크립트는 로컬 전용.
+eval/
+docs/analysis/
+plugins/jao-orchestrator/tests/
+tools/show_subagents.py
+tools/session_cost.py
+
+# 개인 메모
+JAO.md
+.JAO.md

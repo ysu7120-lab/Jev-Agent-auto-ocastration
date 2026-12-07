@@ -15,7 +15,7 @@ Claude Code mod that routes every request by **intent**, not by model name: it a
 | `ui.render` (AbovePrompt, ToolUse) | A band above the prompt with the last decision in plain words (numbers and hide buttons), and a note under each Agent call's row saying what the router did to it | `showBand` |
 | `/jao` | `status` · `on` · `off` · `last` · `stats` · `band` | — |
 
-**Modes** (`mode`): `active` applies decisions; `shadow` classifies, logs and records every decision but changes nothing, so you can measure the router before trusting it; `off` does nothing. **Ledger** (`recordStats`): one JSONL line per classification under `<config root>/jao/stats.jsonl` with the question-set hash, policy version, prompt hash and length (never the text), the answers, the decision and whether a hint was attached; `/jao stats` summarises it. **Safeguards**: after `breakerLimit` consecutive classifier failures the router stops calling it for the session (`/jao on` resets); at most `maxSubagentRoutesPerTurn` non-roster Agent calls are reclassified per turn; a resumed agent keeps its model; the main model is never swapped.
+**Modes** (`mode`): `active` applies decisions; `shadow` classifies, logs and records every decision but changes nothing, so you can measure the router before trusting it; `off` does nothing. **Ledger** (`recordStats`): one JSONL line per classification under `<config root>/jao/stats.jsonl` with the question-set hash, policy version, prompt hash and length (never the text), the answers (kept also on turns that failed open under the confidence floor, so near-misses are visible), the decision, the sample count and whether a hint was attached; `/jao stats` summarises it. **Safeguards**: after `breakerLimit` consecutive classifier failures the router stops calling it for the session (`/jao on` resets); at most `maxSubagentRoutesPerTurn` non-roster Agent calls are reclassified per turn; a resumed agent keeps its model; the main model is never swapped.
 
 Ships four roster agents (`scout` haiku/low, `worker` sonnet/medium, `expert` opus/high, `writer` sonnet/medium for Korean writing) and the `jao` skill, which teaches the main model the delegation brief and hand-back protocol. The four roles are defaults: the policy's `roles` map defines the set (`roleWhen` picks a role by condition). Roster agents inherit MCP connector tools; `scout` may not write files, `expert` may create new files (analysis artifacts) but never change existing ones, `writer` has no shell, and all are told never to send, post or order through a connector (D-007, D-009).
 
@@ -59,7 +59,8 @@ Options live under `pluginConfigs` in `~/.claude/settings.json`, keyed by the pl
 |---|---|---|
 | `typesafeApiKey` | — | Key for api.typesafe.ai (sensitive); empty falls back to the `TYPESAFE_API_KEY` environment variable |
 | `provider` | `auto` | `auto` · `typesafe` · `builtin` |
-| `typesafeBaseUrl` / `typesafeModel` | api.typesafe.ai / `jev-latest` | A Jev-compatible endpoint; pin `jev-1.14.0` for stable results |
+| `typesafeBaseUrl` / `typesafeModel` | api.typesafe.ai / `jev-1.14.0` | A Jev-compatible endpoint and the model id, pinned to the release the thresholds were tuned on (`jev-latest` moves with TypeSafe releases) |
+| `classifySamples` | `3` | Jev calls per classification, in parallel, averaged (spec §3.1). Jev is sampled: the same sentence moved ±0.03 in kind confidence across 8 identical calls (2026-12-06), enough to flip a request near the 0.5 floor; 3 samples narrow that by √3 at ≈ $0.0003 a turn. `1` = a single call |
 | `mode` | `active` | `active` · `shadow` (classify and record only) · `off` |
 | `recordStats` | `false` | Append a decision ledger (labels, numbers, hashes only) to `ledgerPath` or `<config root>/jao/stats.jsonl` |
 | `ledgerPath` | — | Ledger file override |
@@ -69,13 +70,20 @@ Options live under `pluginConfigs` in `~/.claude/settings.json`, keyed by the pl
 | `fastModel` / `balancedModel` / `deepModel` / `apexModel` | haiku / sonnet / opus / fable | Tier → model alias or id |
 | `apexEnabled` | `false` | Let depth ≥ 2.5 reach the apex tier (may bill extra-usage credit on subscriptions) |
 | `routeMainEffort` | `true` | Adjust the main loop's effort |
-| `routeMainModel` | `false` | Change the main loop's model on inline turns (invalidates the prompt cache) |
+| `routeMainModel` | `true` | Change the main loop's model on inline turns — **on by default since 0.8.0** (2026-12-07, D-001 revised; 12 general-user sessions with the guard and sticky options: light sessions −33%, mixed +17%, all +2.2% against a fable baseline, quality unchanged by human judgment; `false` restores the old behaviour). Measured 2026-12-05: switching down costs the cheap model's context write, switching back up costs the expensive model's; the cold-start saving is large ($0.19 → $0.003 per low-level task), the warm-session saving is cents. Default stays off until the ablation |
+| `routeMainModelGuard` | `true` | D-013: with `routeMainModel` on, switch only to a tier below the current one and never on a deep turn — a fable main keeps fable on analyze/plan instead of dropping to opus. Found on the general-user set 2026-12-06 (13/60 turns); the Q2 session conditions turn it on with `routeMainModel` |
+| `stickyMainModel` | `true` | D-015: with `routeMainModel` on, an undecided turn keeps the previous turn's lower model (never below sonnet, only while depth < `stickyMaxDepth`) instead of returning to the main model. Measured 2026-12-07: each return rewrote the main's cache (+$0.17 a turn) and 12 of 21 returns needed nothing above the cheap model; re-measured on the 12 general-user sessions as `JAO-main-sticky` |
+| `stickyMaxDepth` | `1.0` | Depth ceiling for `stickyMainModel` (easy turns median 0.75, hard 1.48 on the general-user set) |
 | `routeSubagents` | `true` | Set model and effort on Agent calls |
 | `enforceRoster` | `true` | Override a model/effort the main model chose for a roster agent |
 | `injectHints` | `true` | Attach the hidden routing hint |
 | `hintInline` | `false` | Also hint on inline turns |
+| `relayHandback` | `false` | D-011: tell the main model to relay a compliant handback (≤ 15 lines, fit for the user) verbatim under a one-line lead-in instead of rewriting it |
+| `delegateHeavyOnly` | `true` | D-012 (default on since 0.8.0): a kind's own delegate/background placement (build, research) holds only when the request is heavy; flag-driven delegation is unchanged. Ablation 2026-12-05: light build tasks −13% cost, 42s → 21s, same success. `false` restores the pre-0.8 behavior |
+| `delegateEffort` | `medium` | D-011: the main loop's effort on delegate/background turns (`low` · `medium` · `high` · `xhigh`) |
+| `approvalContext` | `true` | D-011: on a short approval ("네, 시작", "go ahead") send the tail of the assistant's last message as `state.offer`, so the classifier judges the approved work rather than the word "yes" |
 | `contextWindow` | `4` | Previous user requests sent for topic continuity (0 disables, nothing but the prompt leaves) |
-| `minKindConfidence` | `0.5` | Below this, the request is left alone |
+| `minKindConfidence` | `0.5` | Below this, the request is left alone. On 93 human-labeled real prompts under 0.5 (2026-12-05), `0.4` would decide 42 more turns with 83% routing identical to the true kind; `0.3` decides 67 more at 78% |
 | `timeoutMs` | `1200` | Classification latency budget |
 | `logDecisions` | `true` | Transcript lines and a status line per decision |
 | `logStyle` | `plain` | `plain` writes a sentence anyone can read; `technical` writes the numbers line (the pre-0.4 format); `both` writes the sentence with the numbers under it |
@@ -86,7 +94,7 @@ Options live under `pluginConfigs` in `~/.claude/settings.json`, keyed by the pl
 With the default `logStyle: plain`, each request gets one sentence in the transcript: what kind of work JAO took it for, where it runs, and why. The same sentence heads the band above the prompt, with `numbers` and `hide` buttons, and an Agent call's row carries a dim note about what the router did to it.
 
 ```
-JAO 0.5.0 · 준비 · Jev(typesafe) · 한국어 · active
+JAO 0.8.0 · 준비 · Jev(typesafe) · 한국어 · active
 JAO · 만들기(확실) → worker 에 위임 (sonnet/high), 요약만 받음 · 이유: 읽을 양이 많음 · 0.2s
 JAO · 이번 턴 추론 medium 로 조정
 JAO · 결정 적용: worker sonnet/high
@@ -97,8 +105,8 @@ JAO · 결정 적용: worker sonnet/high
 `logStyle: technical` writes the numbers line instead, the format of 0.1 to 0.3, and `both` writes the sentence with the numbers under it:
 
 ```
-[jao] JAO 0.5.0 ready · ko · typesafe (https://api.typesafe.ai/v1/systemone, jev-latest) · routing main effort, subagents, hints
-[jao] kind=build(0.98) depth=2.0 heavy=0.29 risky=0.45 prose=0.10 continuity=0.91 → delegate worker (sonnet/high) · 190ms
+[jao] JAO 0.8.0 ready · ko · typesafe (https://api.typesafe.ai/v1/systemone, jev-1.14.0 × 3 samples) · routing main effort, subagents, hints
+[jao] kind=build(0.98) depth=2.0 heavy=0.82 risky=0.45 prose=0.10 continuity=0.91 → delegate worker (sonnet/high) · 190ms
 [jao] main loop → effort medium (build, delegate)
 [jao] jao-orchestrator:worker → sonnet/high (decision for this turn)
 ```
@@ -107,16 +115,15 @@ JAO · 결정 적용: worker sonnet/high
 
 ## Privacy
 
-With a key set, the prompt text and (with `contextWindow` > 0) the user's last few requests, each cut to 160 characters, are sent to the Jev backend for classification. Set `contextWindow` to 0 to send only the prompt, point `typesafeBaseUrl` at your own Jev-compatible gateway, or set `provider` to `builtin` to send nothing. Hints and logs carry only labels and numbers, never the user's text.
+With a key set, the prompt text and (with `contextWindow` > 0) the user's last few requests, each cut to 160 characters, are sent to the Jev backend for classification (`classifySamples` identical requests in parallel, averaged). Set `contextWindow` to 0 to send only the prompt, point `typesafeBaseUrl` at your own Jev-compatible gateway, or set `provider` to `builtin` to send nothing. Hints and logs carry only labels and numbers, never the user's text.
 
 ## Develop
 
 ```
 python tools/sync_intents.py                 # regenerate hooks/generated.ts from spec/*.json
 claude plugin validate plugins/jao-orchestrator
-claude plugin test plugins/jao-orchestrator  # policy tests + the spec's conformance vectors
-python eval/run_eval.py --vectors            # the same vectors through the Python mirror
-python eval/run_eval.py --env-file .env      # live Korean classification accuracy against Jev
 ```
+
+The repository carries only what the plugin needs to run (the `spec/` standard, the plugin, the docs). Tests, the measurement harness and raw results stay local.
 
 MIT. Part of [Jev-Agent-auto-ocastration](../../README.md).

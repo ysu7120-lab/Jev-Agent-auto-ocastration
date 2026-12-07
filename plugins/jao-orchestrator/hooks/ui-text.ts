@@ -16,7 +16,7 @@ export type Provider = 'typesafe' | 'builtin'
 /** The part of a Decision any sentence here reads: no `raw`, no prompt, only labels. */
 export type DecisionView = Pick<
   Decision,
-  'kind' | 'kindConf' | 'advisory' | 'flags' | 'placement' | 'role' | 'model' | 'effort' | 'confirm' | 'unknownRole'
+  'kind' | 'kindConf' | 'advisory' | 'flags' | 'placement' | 'role' | 'model' | 'effort' | 'confirm' | 'unknownRole' | 'mainIsTop'
 >
 
 /** The work's nature in a word a person recognises. */
@@ -63,6 +63,7 @@ export function reasonList(decision: DecisionView, locale: Locale): string[] {
   if (f.deep) out.push(ko ? '깊은 추론 필요' : 'needs deep reasoning')
   if (f.prose) out.push(ko ? '글 결과물' : 'a prose deliverable')
   if (f.risky) out.push(ko ? '되돌리기 어려운 실행' : 'hard to undo')
+  if (decision.mainIsTop) out.push(ko ? '메인이 이미 최상위 모델이라 추론만 올림' : 'main model already top; raising effort instead')
   return out
 }
 

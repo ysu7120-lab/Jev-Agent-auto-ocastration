@@ -1,4 +1,4 @@
-# JAO Standard v0.1 — Jev Agent Auto-Orchestration (English summary)
+# JAO Standard v0.4 — Jev Agent Auto-Orchestration (English summary)
 
 The normative text is the Korean [JAO-SPEC.md](JAO-SPEC.md); this is a faithful condensed version. The JSON files beside it (`intents.*.json`, `routing-policy.default.json`, `vectors.json`) are language-neutral and normative.
 
@@ -30,7 +30,9 @@ prompt → **[1] classify** (one Jev call, six parallel questions) → **[2] dec
 
 ## 3. Classification
 
-State: `{ "request": "<prompt>", "recent": ["<previous request>", ...] }` — `recent` is the user's last 4 requests, newest first, 160 chars each; without it the `continuity` question is not sent. Everything every question must see goes in **state**, and instructions refer to `state.request` / `state.recent` by name.
+State: `{ "request": "<prompt>", "recent": ["<previous request>", ...], "offer": "<the assistant's last proposal (optional)>" }` — `recent` is the user's last 4 requests, newest first, 160 chars each; without it the `continuity` question is not sent. `offer` (D-011, off by default via `approval.sendOffer`) is sent only when the prompt is a short approval (≤ `approval.maxChars`, starting with one of the question set's `approval_cues`): the tail of the assistant's last message, 300 chars, so the questions judge the approved work rather than the word "yes". A harness that knows the assistant's explicit question (the desktop app's end-of-turn ask and button labels) sends that in preference — on 6 labeled approvals Jev decided 5 with the question and 2 with the message tail alone. Everything every question must see goes in **state**, and instructions refer to `state.request` / `state.recent` by name.
+
+**Self-consistency**: Jev is sampled, not deterministic — across 8 calls on the same sentence with the same `recent` (2026-12-06) the kind confidence moved by about ±0.03, up to 0.14, so a request near the 0.5 floor decides one turn and fails open the next. An implementation may send the same request k times (3 recommended) in parallel and average the `probabilities`, scores and nouls into A: the kind is the argmax of the mean distribution and `kindConf` is recomputed from it as Jev defines it, (p_max − 1/8)/(1 − 1/8), so 0.5 means a top probability of 0.5625. A single sample is used as it is. Plugin option `classifySamples` (default 3, about $0.0003 a turn).
 
 | id | type | asks | answer |
 |---|---|---|---|
@@ -41,7 +43,7 @@ State: `{ "request": "<prompt>", "recent": ["<previous request>", ...] }` — `r
 | `prose` | noul | deliverable is writing, not code | probability |
 | `continuity` | noul | same topic as the recent requests | probability (only with `recent`) |
 
-Kinds: `chat` (small talk) · `lookup` (one fact) · `edit` (local change to something that exists) · `build` (create a defined deliverable) · `analyze` (reason to a judgment) · `research` (broad reading across sources) · `plan` (decide direction) · `operate` (carry something out).
+Kinds: `chat` (small talk) · `lookup` (one fact, or one value found inside a file or folder without changing or judging anything) · `edit` (local change to something that exists) · `build` (create a defined deliverable) · `analyze` (reason to a judgment) · `research` (broad reading across sources) · `plan` (decide direction) · `operate` (carry something out).
 
 Writing rule: describe options by the work to be done, never by topic; state the tie-break ("the nature that accounts for most of the work") in the instructions; give language-specific cue phrases as examples.
 
@@ -62,7 +64,7 @@ The decision's model/effort override the role defaults at call time.
 
 ## 5. Policy (decision procedure)
 
-Input: answers `A`, current `C = { mainEffort }`, policy `P`. Output: decision `D` or **none**.
+Input: answers `A`, current `C = { mainEffort, mainModel, prevMainModel }`, policy `P`. Output: decision `D` or **none**.
 
 ```
 1  no kind, or A.kindConf < P.thresholds.minKindConfidence (0.5) → none (fail-open)
@@ -70,6 +72,9 @@ Input: answers `A`, current `C = { mainEffort }`, policy `P`. Output: decision `
           offTopic = A.continuity present and < 0.3 ; deep = A.depth ≥ 2.5 ; shallow = A.depth ≤ 0.5
 3  base = P.kinds[kind]; placement/tier/role from base
    effort = A.depthConf ≥ 0.5 ? effortByScore[floor(A.depth + 0.5)] : base.effort
+3a (P.modifiers.delegate.baseRequiresHeavy — default true, D-012; skipped when false) placement ∈ {delegate, background} and !heavy → placement = inline;
+     delegation that a flag triggers in steps 5-6 is unchanged. The gain of delegating is tool traffic kept out of the main context, so delegate only when the request must read a lot
+     (ablation 2026-12-05: not delegating light builds cost 13% less and finished in half the time, same success rate)
 4  first true of prose → heavy → deep → offTopic that base.roleWhen names → role (legacy proseRole = roleWhen.prose)
 5  any flag in base.delegateWhen → placement = delegate
 6  offTopic: kind ∈ substantialKinds and !shallow → placement = session (role kept as fallback)
@@ -77,10 +82,32 @@ Input: answers `A`, current `C = { mainEffort }`, policy `P`. Output: decision `
 7  deep → tier one step up (capped at deep unless apexEnabled); shallow → one step down (floor fast)
 8  risky → tier = max(tier, deep); effort = max(effort, high); placement = inline; confirm = true
 9  base.neverDelegate → placement = inline
+9a (D-010) placement ∈ {delegate, background}, P.roles[role].tierAtLeastMain, and C.mainModel names one of P.tiers' aliases:
+     main tier ≥ top tier (apex if apexEnabled, else deep) → placement = whenMainIsTop.placement (inline),
+                                                             effort = max(effort, whenMainIsTop.effort (xhigh)), mainIsTop = true
+     otherwise → tier = max(tier, main tier)
+     unknown main model → the rule does not apply (fail-open). Step 3's effort rule is unchanged.
    inline → role = null
 10 main effort: inline/session → target = effort, gate = A.depthConf
                 delegate/background → target = P.main.delegateEffort (medium), gate = A.kindConf
                 raise needs gate ≥ 0.3, lower needs gate ≥ 0.6; equal → no change; non-level current → no change
+10a main model (only when P.main.routeModel — default on since 2026-12-07, D-001 revised; previously off):
+                placement ≠ inline or advisory → no change
+                main tier = tierOfModel(C.mainModel); decided tier = tier
+                main tier unknown: modelSwitchGuard false → model = P.tiers[tier]; true → no change (fail-open)
+                decided tier = main tier → no change
+                P.main.modelSwitchGuard (D-013, default true since 2026-12-07): decided tier above main → no change (raising is 9a expert's job);
+                                                                decided tier ≥ deep (a hard turn) → no change
+10b main model of an UNDECIDED turn (only when P.main.routeModel and P.main.stickyModel — default on since 2026-12-07 — D-015):
+                a turn steps 1-9 could not decide normally falls back to the main's model; when the previous turn had switched down (10a) that return rewrites the main model's whole cache (measurement v3: ≈ $0.17 a return, 12 of 21 returns on turns the lower model could handle)
+                base tier = tierOfModel(C.mainModel), previous tier = tierOfModel(C.prevMainModel); either unknown → no change
+                previous tier ≥ base tier → no change (nothing was switched down)
+                A.depth unknown → no change (fail-open)
+                A.depth ≥ P.main.stickyMaxDepth (1.0) → no change (a possibly hard question is answered by the model the user chose)
+                kept tier = max(previous tier, P.main.stickyFloorTier (balanced)); kept tier ≥ base tier → no change
+                otherwise → model = P.tiers[kept tier]
+                C.prevMainModel is the model the previous turn actually ran on (after 10a/10b); an implementation keeps it as session state that survives a new process per turn (`-p --resume`) — the plugin keeps it in `$.state` as `prevMainModel` with `lasts: transcript`.
+                otherwise → model = P.tiers[tier]
 11 subagent: model = P.tiers[tier], effort, agent = P.roles[role].agent
 ```
 
@@ -93,9 +120,9 @@ Default matrix:
 | chat | inline | — | — | fast | low |
 | lookup | inline | heavy, offTopic | scout | fast | low |
 | edit | inline | heavy, offTopic, deep | worker (writer if prose) | balanced | low |
-| build | **delegate** | always | worker (writer if prose) | balanced | medium |
-| analyze | inline | heavy, offTopic | expert | deep | high |
-| research | **background** | always | scout | fast | low |
+| build | **delegate** | when heavy (§5 3a, default); else inline | worker (writer if prose) | balanced | medium |
+| analyze | inline | heavy, offTopic | expert | deep (≥ main; main already top → inline at xhigh) | high |
+| research | **background** | when heavy (§5 3a, default); else inline | scout | fast | low |
 | plan | inline | — (offTopic → session) | — | deep | xhigh |
 | operate | inline | never | — | balanced | medium (risky → deep/high + confirm) |
 
@@ -107,13 +134,13 @@ An implementation is "JAO policy conformant" when it passes every case in `vecto
 
 **6.2 Brief (main → subagent).** Goal (one sentence) · context (only the facts needed; files as paths) · completion criteria · return format (≤ 15 lines: result / changes or evidence / verification / open items). Never the whole conversation.
 
-**6.3 Handback (subagent → main).** ≤ 15 lines, paths over content; the main model rewrites it in its own words and never pastes the subagent's reasoning into the main context.
+**6.3 Handback (subagent → main).** ≤ 15 lines, paths over content; the main model rewrites it in its own words and never pastes the subagent's reasoning into the main context. Option `P.handback.relayVerbatim` (D-011, off): a handback within the cap that is fit for the user as is is relayed verbatim under a one-line lead-in, saving main output tokens; the hint's guidance changes accordingly.
 
 **6.4 `session`.** With a session tool (desktop app): offer a new session. Without: suggest a new terminal or `/clear` in one line and ask. If the user stays, delegate to the fallback role.
 
 ## 7. Main-session protection rules
 
-1. Never swap the main model (effort only). 2. Reading happens outside (scout/expert). 3. Topic change → separate (session for substantial work, subagent for light work). 4. Risky execution stays in main, with confirmation, never auto-delegated. 5. Handback ≤ 15 lines.
+1. Switch the main model only downwards and only with the guard (D-001 revised 2026-12-07): easy and ordinary inline turns go to a lower tier (§5 10a), raising and deep turns are blocked by `main.modelSwitchGuard` (D-013), undecided turns keep the previous lower model (§5 10b, D-015); a return to the main model rewrites its cache (≈ $0.17 a turn), so the switch pays off in light sessions (12 sessions: light −33%, mixed +17%, all +2.2%, quality unchanged by human judgment) and the mixed-session cost is accepted as the price of context protection; `routeModel=false` restores the old behaviour (effort only). 2. Reading happens outside (scout/expert). 3. Topic change → separate (session for substantial work, subagent for light work). 4. Risky execution stays in main, with confirmation, never auto-delegated. 5. Handback ≤ 15 lines.
 
 ## 8. Conformance levels
 
@@ -138,8 +165,8 @@ Kind accuracy and confusion matrix (`eval/run_eval.py` against `eval/prompts.<lo
 
 ## 11. Privacy and security
 
-At L1+ the prompt and the truncated recent requests go to the Jev backend. Use `contextWindow=0`, a self-hosted/gateway `baseUrl`, or L0 where that is unacceptable. Jev generates no text, so it cannot be prompt-injected into changing instructions; hints carry labels and numbers only, never user text. Keys live in the harness's secret settings, never in the repository.
+At L1+ the prompt and the truncated recent requests go to the Jev backend. Use `contextWindow=0`, a self-hosted/gateway `baseUrl`, or L0 where that is unacceptable. With the approval option on, a short approval also sends the tail of the assistant's last message (`offer`, 300 chars). Jev generates no text, so it cannot be prompt-injected into changing instructions; hints carry labels and numbers only, never user text. Keys live in the harness's secret settings, never in the repository.
 
 ## 12. Versioning
 
-`0.1.0` (2026-11-29): 8 kinds, 6 questions, 4 roles, 22 vectors. Question ids, kind names and placement names change only with a MAJOR bump; thresholds and wording with a MINOR.
+`0.1.0` (2026-11-29): 8 kinds, 6 questions, 4 roles, 22 vectors. `0.4.0` (2026-12-06): D-012 — `modifiers.delegate.baseRequiresHeavy` defaults to true (§5 3a): light build/research requests stay inline and only heavy ones are delegated or sent to the background; question sets unchanged (version aligned); 32 vectors (the four light-build vectors became heavy so the delegation rules they test still run, and two vectors cover the option turned off). Same day, after the general-user set's Q1: §5 10a states the main-model switch rule and adds the option `main.modelSwitchGuard` (D-013, default false) — switch only to a tier below the main's, never on a deep turn; 43 vectors. `0.3.0` (2026-12-05): D-011 — four off-by-default options: `modifiers.delegate.baseRequiresHeavy` (§5 3a), `handback.relayVerbatim` (§6.3), `approval.sendOffer`/`maxChars` with the question sets' `approval_cues` and `state.offer` (§3), and a per-vector `policy` patch; the kind/depth/heavy/risky/prose instructions gained a `state.offer` sentence (the question-set hash changes); 30 vectors. `0.2.0` (2026-12-05): D-010 — `expert`'s tier is at least the main model's, and a main model already at the top tier keeps the work inline at xhigh instead of delegating (`roles.expert.tierAtLeastMain` / `whenMainIsTop`, §5 step 9a); input `C` gains `mainModel`; 26 vectors; the question sets are unchanged. Question ids, kind names and placement names change only with a MAJOR bump; thresholds and wording with a MINOR. Same day, after pilot 2 (classifier stability): §3 **self-consistency** — the same request classified k times and averaged (plugin `classifySamples`, default 3); the lookup/operate/analyze **boundary sharpened** in the kind question (finding a value inside a file or folder is lookup — question-set hash changes, vectors unchanged); Jev model pinned to `jev-1.14.0` (`jev-latest` moves with releases); the ledger keeps the answers (kind, confidence, scores) and the sample count on turns that failed open. Same day (2026-12-07, after measurement v3's full run, D-015): §5 **10b**, the main model of an undecided turn — options `main.stickyModel` (default false), `stickyMaxDepth` (1.0), `stickyFloorTier` (balanced); input C gains `prevMainModel`; 48 vectors. Same day (2026-12-07, after the D-015 re-measurement, user decision — **D-001 revised**): `main.routeModel` · `main.modelSwitchGuard` · `main.stickyModel` · `approval.sendOffer` **default to true** (the measured bundle as is: on 12 general-user sessions, light sessions −33%, mixed +17%, all +2.2% against a fable baseline, quality unchanged by human judgment). §7 rule 1 becomes "switch only downwards, with the guard". 50 vectors — the two default vectors (`main-model-on-by-default`, `sticky-on-by-default`) now check the on state and two `-when-disabled` vectors check the off state; the three unguarded switch vectors set `modelSwitchGuard: false` explicitly.

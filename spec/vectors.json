@@ -1,94 +1,1105 @@
 {
-  "$comment": "JAO 준수 벡터 v0.1 — 분류 답(answers)과 현재 상태(current)를 넣으면 기본 정책(routing-policy.default.json)이 내야 하는 결정(expect). TS(policy.test.ts)와 Python(run_eval.py --vectors) 구현이 모두 이 파일을 통과해야 한다. expect 에 없는 필드는 비교하지 않는다. continuity 가 null 이면 recent 가 없어 질문을 보내지 않은 경우다.",
-  "version": "0.1.0",
+  "$comment": "JAO 준수 벡터 v0.4 — 분류 답(answers)과 현재 상태(current)를 넣으면 기본 정책(routing-policy.default.json)이 내야 하는 결정(expect). TS(policy.test.ts)와 Python(run_eval.py --vectors) 구현이 모두 이 파일을 통과해야 한다. expect 에 없는 필드는 비교하지 않는다. mainEffort·mainModel 은 §5 10·10a 의 함수(mainEffortFor·mainModelFor)를 current 와 함께 호출한 값이다. continuity 가 null 이면 recent 가 없어 질문을 보내지 않은 경우다.",
+  "version": "0.4.0",
   "cases": [
-    { "id": "chat-inline-low",
-      "answers": { "kind": "chat", "kindConf": 0.99, "depth": 0.0, "depthConf": 0.99, "heavy": 0.02, "risky": 0.05, "prose": 0.1, "continuity": 0.9 },
-      "current": { "mainEffort": "high" },
-      "expect": { "decided": true, "placement": "inline", "role": null, "mainEffort": "low", "confirm": false } },
-    { "id": "lookup-light-inline",
-      "answers": { "kind": "lookup", "kindConf": 0.98, "depth": 0.1, "depthConf": 0.9, "heavy": 0.05, "risky": 0.07, "prose": 0.2, "continuity": 0.8 },
-      "current": { "mainEffort": "high" },
-      "expect": { "placement": "inline", "role": null, "mainEffort": "low" } },
-    { "id": "lookup-heavy-delegates-scout",
-      "answers": { "kind": "lookup", "kindConf": 0.95, "depth": 0.6, "depthConf": 0.8, "heavy": 0.85, "risky": 0.05, "prose": 0.3, "continuity": 0.9 },
-      "current": { "mainEffort": "high" },
-      "expect": { "placement": "delegate", "role": "scout", "tier": "fast", "model": "haiku", "effort": "medium", "mainEffort": "medium" } },
-    { "id": "edit-light-inline",
-      "answers": { "kind": "edit", "kindConf": 0.99, "depth": 0.2, "depthConf": 0.95, "heavy": 0.1, "risky": 0.03, "prose": 0.9, "continuity": 0.9 },
-      "current": { "mainEffort": "high" },
-      "expect": { "placement": "inline", "role": null, "mainEffort": "low" } },
-    { "id": "edit-heavy-delegates-worker",
-      "answers": { "kind": "edit", "kindConf": 0.9, "depth": 1.6, "depthConf": 0.7, "heavy": 0.8, "risky": 0.1, "prose": 0.1, "continuity": 0.9 },
-      "current": { "mainEffort": "high" },
-      "expect": { "placement": "delegate", "role": "worker", "tier": "balanced", "model": "sonnet", "effort": "high" } },
-    { "id": "edit-heavy-prose-delegates-writer",
-      "answers": { "kind": "edit", "kindConf": 0.9, "depth": 1.0, "depthConf": 0.7, "heavy": 0.8, "risky": 0.1, "prose": 0.9, "continuity": 0.9 },
-      "current": { "mainEffort": "high" },
-      "expect": { "placement": "delegate", "role": "writer", "tier": "balanced", "effort": "medium" } },
-    { "id": "build-code-worker",
-      "answers": { "kind": "build", "kindConf": 0.99, "depth": 2.0, "depthConf": 0.52, "heavy": 0.3, "risky": 0.45, "prose": 0.1, "continuity": 0.9 },
-      "current": { "mainEffort": "high" },
-      "expect": { "placement": "delegate", "role": "worker", "tier": "balanced", "model": "sonnet", "effort": "high", "mainEffort": "medium", "confirm": false } },
-    { "id": "build-prose-writer",
-      "answers": { "kind": "build", "kindConf": 0.98, "depth": 1.2, "depthConf": 0.8, "heavy": 0.2, "risky": 0.05, "prose": 0.9, "continuity": 0.9 },
-      "current": { "mainEffort": "high" },
-      "expect": { "placement": "delegate", "role": "writer", "tier": "balanced", "model": "sonnet", "effort": "medium" } },
-    { "id": "build-deep-upgrades-tier",
-      "answers": { "kind": "build", "kindConf": 0.9, "depth": 2.8, "depthConf": 0.8, "heavy": 0.4, "risky": 0.1, "prose": 0.1, "continuity": 0.9 },
-      "current": { "mainEffort": "high" },
-      "expect": { "placement": "delegate", "role": "worker", "tier": "deep", "model": "opus", "effort": "xhigh" } },
-    { "id": "analyze-light-inline-high",
-      "answers": { "kind": "analyze", "kindConf": 0.99, "depth": 1.8, "depthConf": 0.73, "heavy": 0.57, "risky": 0.23, "prose": 0.2, "continuity": 0.9 },
-      "current": { "mainEffort": "medium" },
-      "expect": { "placement": "inline", "role": null, "mainEffort": "high" } },
-    { "id": "analyze-heavy-delegates-expert",
-      "answers": { "kind": "analyze", "kindConf": 0.95, "depth": 2.2, "depthConf": 0.8, "heavy": 0.9, "risky": 0.1, "prose": 0.2, "continuity": 0.9 },
-      "current": { "mainEffort": "high" },
-      "expect": { "placement": "delegate", "role": "expert", "tier": "deep", "model": "opus", "effort": "high" } },
-    { "id": "research-background-scout",
-      "answers": { "kind": "research", "kindConf": 0.99, "depth": 1.8, "depthConf": 0.78, "heavy": 0.83, "risky": 0.05, "prose": 0.7, "continuity": 0.9 },
-      "current": { "mainEffort": "high" },
-      "expect": { "placement": "background", "role": "scout", "tier": "fast", "model": "haiku", "effort": "high" } },
-    { "id": "plan-inline-xhigh-no-apex",
-      "answers": { "kind": "plan", "kindConf": 1.0, "depth": 2.77, "depthConf": 0.77, "heavy": 0.3, "risky": 0.12, "prose": 0.5, "continuity": 0.9 },
-      "current": { "mainEffort": "high" },
-      "expect": { "placement": "inline", "role": null, "tier": "deep", "mainEffort": "xhigh" } },
-    { "id": "operate-risky-inline-confirm",
-      "answers": { "kind": "operate", "kindConf": 0.99, "depth": 2.0, "depthConf": 0.52, "heavy": 0.17, "risky": 0.86, "prose": 0.05, "continuity": 0.9 },
-      "current": { "mainEffort": "medium" },
-      "expect": { "placement": "inline", "role": null, "tier": "deep", "confirm": true, "mainEffort": "high" } },
-    { "id": "operate-safe-inline-medium",
-      "answers": { "kind": "operate", "kindConf": 0.95, "depth": 0.8, "depthConf": 0.8, "heavy": 0.1, "risky": 0.1, "prose": 0.05, "continuity": 0.9 },
-      "current": { "mainEffort": "high" },
-      "expect": { "placement": "inline", "role": null, "confirm": false, "mainEffort": "medium" } },
-    { "id": "offtopic-substantial-session",
-      "answers": { "kind": "build", "kindConf": 0.97, "depth": 2.0, "depthConf": 0.8, "heavy": 0.3, "risky": 0.1, "prose": 0.1, "continuity": 0.1 },
-      "current": { "mainEffort": "high" },
-      "expect": { "placement": "session", "role": "worker", "offTopic": true } },
-    { "id": "offtopic-light-delegates-scout",
-      "answers": { "kind": "lookup", "kindConf": 0.97, "depth": 0.2, "depthConf": 0.9, "heavy": 0.05, "risky": 0.05, "prose": 0.3, "continuity": 0.1 },
-      "current": { "mainEffort": "high" },
-      "expect": { "placement": "delegate", "role": "scout", "tier": "fast", "effort": "low", "offTopic": true } },
-    { "id": "offtopic-chat-stays-inline",
-      "answers": { "kind": "chat", "kindConf": 0.99, "depth": 0.0, "depthConf": 0.99, "heavy": 0.02, "risky": 0.02, "prose": 0.1, "continuity": 0.05 },
-      "current": { "mainEffort": "high" },
-      "expect": { "placement": "inline", "role": null, "mainEffort": "low" } },
-    { "id": "low-kind-confidence-no-decision",
-      "answers": { "kind": "build", "kindConf": 0.3, "depth": 2.0, "depthConf": 0.8, "heavy": 0.3, "risky": 0.1, "prose": 0.1, "continuity": 0.9 },
-      "current": { "mainEffort": "high" },
-      "expect": { "decided": false } },
-    { "id": "low-depth-confidence-keeps-base-effort",
-      "answers": { "kind": "build", "kindConf": 0.95, "depth": 2.0, "depthConf": 0.3, "heavy": 0.3, "risky": 0.1, "prose": 0.1, "continuity": 0.9 },
-      "current": { "mainEffort": "high" },
-      "expect": { "placement": "delegate", "role": "worker", "effort": "medium" } },
-    { "id": "main-effort-downgrade-needs-confidence",
-      "answers": { "kind": "chat", "kindConf": 0.99, "depth": 0.0, "depthConf": 0.5, "heavy": 0.02, "risky": 0.05, "prose": 0.1, "continuity": 0.9 },
-      "current": { "mainEffort": "high" },
-      "expect": { "placement": "inline", "mainEffort": null } },
-    { "id": "no-recent-skips-continuity",
-      "answers": { "kind": "research", "kindConf": 0.99, "depth": 1.0, "depthConf": 0.8, "heavy": 0.9, "risky": 0.05, "prose": 0.5, "continuity": null },
-      "current": { "mainEffort": "high" },
-      "expect": { "placement": "background", "role": "scout", "offTopic": false } }
+    {
+      "id": "chat-inline-low",
+      "answers": {
+        "kind": "chat",
+        "kindConf": 0.99,
+        "depth": 0.0,
+        "depthConf": 0.99,
+        "heavy": 0.02,
+        "risky": 0.05,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "decided": true,
+        "placement": "inline",
+        "role": null,
+        "mainEffort": "low",
+        "confirm": false
+      }
+    },
+    {
+      "id": "lookup-light-inline",
+      "answers": {
+        "kind": "lookup",
+        "kindConf": 0.98,
+        "depth": 0.1,
+        "depthConf": 0.9,
+        "heavy": 0.05,
+        "risky": 0.07,
+        "prose": 0.2,
+        "continuity": 0.8
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "placement": "inline",
+        "role": null,
+        "mainEffort": "low"
+      }
+    },
+    {
+      "id": "lookup-heavy-delegates-scout",
+      "answers": {
+        "kind": "lookup",
+        "kindConf": 0.95,
+        "depth": 0.6,
+        "depthConf": 0.8,
+        "heavy": 0.85,
+        "risky": 0.05,
+        "prose": 0.3,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "placement": "delegate",
+        "role": "scout",
+        "tier": "fast",
+        "model": "haiku",
+        "effort": "medium",
+        "mainEffort": "medium"
+      }
+    },
+    {
+      "id": "edit-light-inline",
+      "answers": {
+        "kind": "edit",
+        "kindConf": 0.99,
+        "depth": 0.2,
+        "depthConf": 0.95,
+        "heavy": 0.1,
+        "risky": 0.03,
+        "prose": 0.9,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "placement": "inline",
+        "role": null,
+        "mainEffort": "low"
+      }
+    },
+    {
+      "id": "edit-heavy-delegates-worker",
+      "answers": {
+        "kind": "edit",
+        "kindConf": 0.9,
+        "depth": 1.6,
+        "depthConf": 0.7,
+        "heavy": 0.8,
+        "risky": 0.1,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "placement": "delegate",
+        "role": "worker",
+        "tier": "balanced",
+        "model": "sonnet",
+        "effort": "high"
+      }
+    },
+    {
+      "id": "edit-heavy-prose-delegates-writer",
+      "answers": {
+        "kind": "edit",
+        "kindConf": 0.9,
+        "depth": 1.0,
+        "depthConf": 0.7,
+        "heavy": 0.8,
+        "risky": 0.1,
+        "prose": 0.9,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "placement": "delegate",
+        "role": "writer",
+        "tier": "balanced",
+        "effort": "medium"
+      }
+    },
+    {
+      "id": "build-code-worker",
+      "answers": {
+        "kind": "build",
+        "kindConf": 0.99,
+        "depth": 2.0,
+        "depthConf": 0.52,
+        "heavy": 0.8,
+        "risky": 0.45,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "placement": "delegate",
+        "role": "worker",
+        "tier": "balanced",
+        "model": "sonnet",
+        "effort": "high",
+        "mainEffort": "medium",
+        "confirm": false
+      },
+      "$comment": "0.4.0: heavy 0.8 — 기본값 baseRequiresHeavy=true 에서 위임 규칙(역할·티어·effort)을 그대로 검증하기 위해 많이 읽는 경우로 바꿈."
+    },
+    {
+      "id": "build-prose-writer",
+      "answers": {
+        "kind": "build",
+        "kindConf": 0.98,
+        "depth": 1.2,
+        "depthConf": 0.8,
+        "heavy": 0.8,
+        "risky": 0.05,
+        "prose": 0.9,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "placement": "delegate",
+        "role": "writer",
+        "tier": "balanced",
+        "model": "sonnet",
+        "effort": "medium"
+      },
+      "$comment": "0.4.0: heavy 0.8 — 기본값 baseRequiresHeavy=true 에서 위임 규칙(역할·티어·effort)을 그대로 검증하기 위해 많이 읽는 경우로 바꿈."
+    },
+    {
+      "id": "build-deep-upgrades-tier",
+      "answers": {
+        "kind": "build",
+        "kindConf": 0.9,
+        "depth": 2.8,
+        "depthConf": 0.8,
+        "heavy": 0.8,
+        "risky": 0.1,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "placement": "delegate",
+        "role": "worker",
+        "tier": "deep",
+        "model": "opus",
+        "effort": "xhigh"
+      },
+      "$comment": "0.4.0: heavy 0.8 — 기본값 baseRequiresHeavy=true 에서 위임 규칙(역할·티어·effort)을 그대로 검증하기 위해 많이 읽는 경우로 바꿈."
+    },
+    {
+      "id": "analyze-light-inline-high",
+      "answers": {
+        "kind": "analyze",
+        "kindConf": 0.99,
+        "depth": 1.8,
+        "depthConf": 0.73,
+        "heavy": 0.57,
+        "risky": 0.23,
+        "prose": 0.2,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "medium"
+      },
+      "expect": {
+        "placement": "inline",
+        "role": null,
+        "mainEffort": "high"
+      }
+    },
+    {
+      "id": "analyze-heavy-delegates-expert",
+      "answers": {
+        "kind": "analyze",
+        "kindConf": 0.95,
+        "depth": 2.2,
+        "depthConf": 0.8,
+        "heavy": 0.9,
+        "risky": 0.1,
+        "prose": 0.2,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "placement": "delegate",
+        "role": "expert",
+        "tier": "deep",
+        "model": "opus",
+        "effort": "high"
+      }
+    },
+    {
+      "id": "research-background-scout",
+      "answers": {
+        "kind": "research",
+        "kindConf": 0.99,
+        "depth": 1.8,
+        "depthConf": 0.78,
+        "heavy": 0.83,
+        "risky": 0.05,
+        "prose": 0.7,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "placement": "background",
+        "role": "scout",
+        "tier": "fast",
+        "model": "haiku",
+        "effort": "high"
+      }
+    },
+    {
+      "id": "plan-inline-xhigh-no-apex",
+      "answers": {
+        "kind": "plan",
+        "kindConf": 1.0,
+        "depth": 2.77,
+        "depthConf": 0.77,
+        "heavy": 0.3,
+        "risky": 0.12,
+        "prose": 0.5,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "placement": "inline",
+        "role": null,
+        "tier": "deep",
+        "mainEffort": "xhigh"
+      }
+    },
+    {
+      "id": "operate-risky-inline-confirm",
+      "answers": {
+        "kind": "operate",
+        "kindConf": 0.99,
+        "depth": 2.0,
+        "depthConf": 0.52,
+        "heavy": 0.17,
+        "risky": 0.86,
+        "prose": 0.05,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "medium"
+      },
+      "expect": {
+        "placement": "inline",
+        "role": null,
+        "tier": "deep",
+        "confirm": true,
+        "mainEffort": "high"
+      }
+    },
+    {
+      "id": "operate-safe-inline-medium",
+      "answers": {
+        "kind": "operate",
+        "kindConf": 0.95,
+        "depth": 0.8,
+        "depthConf": 0.8,
+        "heavy": 0.1,
+        "risky": 0.1,
+        "prose": 0.05,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "placement": "inline",
+        "role": null,
+        "confirm": false,
+        "mainEffort": "medium"
+      }
+    },
+    {
+      "id": "offtopic-substantial-session",
+      "answers": {
+        "kind": "build",
+        "kindConf": 0.97,
+        "depth": 2.0,
+        "depthConf": 0.8,
+        "heavy": 0.3,
+        "risky": 0.1,
+        "prose": 0.1,
+        "continuity": 0.1
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "placement": "session",
+        "role": "worker",
+        "offTopic": true
+      }
+    },
+    {
+      "id": "offtopic-light-delegates-scout",
+      "answers": {
+        "kind": "lookup",
+        "kindConf": 0.97,
+        "depth": 0.2,
+        "depthConf": 0.9,
+        "heavy": 0.05,
+        "risky": 0.05,
+        "prose": 0.3,
+        "continuity": 0.1
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "placement": "delegate",
+        "role": "scout",
+        "tier": "fast",
+        "effort": "low",
+        "offTopic": true
+      }
+    },
+    {
+      "id": "offtopic-chat-stays-inline",
+      "answers": {
+        "kind": "chat",
+        "kindConf": 0.99,
+        "depth": 0.0,
+        "depthConf": 0.99,
+        "heavy": 0.02,
+        "risky": 0.02,
+        "prose": 0.1,
+        "continuity": 0.05
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "placement": "inline",
+        "role": null,
+        "mainEffort": "low"
+      }
+    },
+    {
+      "id": "low-kind-confidence-no-decision",
+      "answers": {
+        "kind": "build",
+        "kindConf": 0.3,
+        "depth": 2.0,
+        "depthConf": 0.8,
+        "heavy": 0.3,
+        "risky": 0.1,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "decided": false
+      }
+    },
+    {
+      "id": "low-depth-confidence-keeps-base-effort",
+      "answers": {
+        "kind": "build",
+        "kindConf": 0.95,
+        "depth": 2.0,
+        "depthConf": 0.3,
+        "heavy": 0.8,
+        "risky": 0.1,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "placement": "delegate",
+        "role": "worker",
+        "effort": "medium"
+      },
+      "$comment": "0.4.0: heavy 0.8 — 기본값 baseRequiresHeavy=true 에서 위임 규칙(역할·티어·effort)을 그대로 검증하기 위해 많이 읽는 경우로 바꿈."
+    },
+    {
+      "id": "main-effort-downgrade-needs-confidence",
+      "answers": {
+        "kind": "chat",
+        "kindConf": 0.99,
+        "depth": 0.0,
+        "depthConf": 0.5,
+        "heavy": 0.02,
+        "risky": 0.05,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "placement": "inline",
+        "mainEffort": null
+      }
+    },
+    {
+      "id": "no-recent-skips-continuity",
+      "answers": {
+        "kind": "research",
+        "kindConf": 0.99,
+        "depth": 1.0,
+        "depthConf": 0.8,
+        "heavy": 0.9,
+        "risky": 0.05,
+        "prose": 0.5,
+        "continuity": null
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "placement": "background",
+        "role": "scout",
+        "offTopic": false
+      }
+    },
+    {
+      "id": "expert-main-fable-inline-xhigh",
+      "$comment": "D-010 rule b: the main model is already the top tier → no model to raise to; stay inline at xhigh",
+      "answers": {
+        "kind": "analyze",
+        "kindConf": 0.97,
+        "depth": 2.6,
+        "depthConf": 0.9,
+        "heavy": 0.95,
+        "risky": 0.05,
+        "prose": 0.9,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "medium",
+        "mainModel": "claude-fable-5-2"
+      },
+      "expect": {
+        "decided": true,
+        "placement": "inline",
+        "role": null,
+        "effort": "xhigh",
+        "mainEffort": "xhigh",
+        "confirm": false
+      }
+    },
+    {
+      "id": "expert-main-opus-no-apex-inline-xhigh",
+      "$comment": "D-010 rule b with apexEnabled=false: deep is the top reachable tier, so an opus main is already top",
+      "answers": {
+        "kind": "analyze",
+        "kindConf": 0.97,
+        "depth": 2.6,
+        "depthConf": 0.9,
+        "heavy": 0.95,
+        "risky": 0.05,
+        "prose": 0.9,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "medium",
+        "mainModel": "claude-opus-5-5"
+      },
+      "expect": {
+        "decided": true,
+        "placement": "inline",
+        "role": null,
+        "effort": "xhigh",
+        "mainEffort": "xhigh",
+        "confirm": false
+      }
+    },
+    {
+      "id": "expert-main-sonnet-delegates-opus",
+      "$comment": "D-010 rule a: expert tier is at least the main tier; a sonnet main keeps the deep (opus) expert",
+      "answers": {
+        "kind": "analyze",
+        "kindConf": 0.97,
+        "depth": 2.6,
+        "depthConf": 0.9,
+        "heavy": 0.95,
+        "risky": 0.05,
+        "prose": 0.9,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high",
+        "mainModel": "claude-sonnet-5-5"
+      },
+      "expect": {
+        "decided": true,
+        "placement": "delegate",
+        "role": "expert",
+        "tier": "deep",
+        "model": "opus",
+        "effort": "xhigh",
+        "mainEffort": "medium",
+        "confirm": false
+      }
+    },
+    {
+      "id": "expert-main-unknown-unchanged",
+      "$comment": "no main model known → the D-010 rules do not apply (fail-open)",
+      "answers": {
+        "kind": "analyze",
+        "kindConf": 0.97,
+        "depth": 2.6,
+        "depthConf": 0.9,
+        "heavy": 0.95,
+        "risky": 0.05,
+        "prose": 0.9,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "medium"
+      },
+      "expect": {
+        "decided": true,
+        "placement": "delegate",
+        "role": "expert",
+        "tier": "deep",
+        "effort": "xhigh",
+        "confirm": false
+      }
+    },
+    {
+      "id": "build-light-inline",
+      "$comment": "D-012 기본(baseRequiresHeavy=true): 가볍게 읽는 build 는 위임하지 않고 이 대화에서 처리한다",
+      "answers": {
+        "kind": "build",
+        "kindConf": 0.95,
+        "depth": 1.0,
+        "depthConf": 0.9,
+        "heavy": 0.2,
+        "risky": 0.1,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "decided": true,
+        "placement": "inline",
+        "role": null,
+        "tier": "balanced",
+        "effort": "medium",
+        "confirm": false
+      }
+    },
+    {
+      "id": "build-heavy-delegates-worker",
+      "$comment": "D-012 기본: 많이 읽어야 하는 build 는 worker 에 위임한다",
+      "answers": {
+        "kind": "build",
+        "kindConf": 0.95,
+        "depth": 1.0,
+        "depthConf": 0.9,
+        "heavy": 0.9,
+        "risky": 0.1,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "decided": true,
+        "placement": "delegate",
+        "role": "worker",
+        "tier": "balanced",
+        "effort": "medium",
+        "mainEffort": "medium",
+        "confirm": false
+      }
+    },
+    {
+      "id": "research-light-inline",
+      "$comment": "D-012 기본: 가볍게 읽는 research 는 백그라운드로 보내지 않는다",
+      "answers": {
+        "kind": "research",
+        "kindConf": 0.95,
+        "depth": 1.0,
+        "depthConf": 0.9,
+        "heavy": 0.3,
+        "risky": 0.1,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "decided": true,
+        "placement": "inline",
+        "role": null,
+        "tier": "fast",
+        "confirm": false
+      }
+    },
+    {
+      "id": "edit-heavy-delegates-regardless-of-base-rule",
+      "$comment": "플래그(delegateWhen)로 생기는 위임은 3a 와 무관하다",
+      "answers": {
+        "kind": "edit",
+        "kindConf": 0.95,
+        "depth": 1.0,
+        "depthConf": 0.9,
+        "heavy": 0.9,
+        "risky": 0.1,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "decided": true,
+        "placement": "delegate",
+        "role": "worker",
+        "tier": "balanced",
+        "confirm": false
+      }
+    },
+    {
+      "id": "build-light-delegates-when-heavy-only-off",
+      "$comment": "옵션 delegateHeavyOnly=false(0.4.0 이전 기본): 가벼운 build 도 worker 에 위임",
+      "policy": {
+        "modifiers": {
+          "delegate": {
+            "baseRequiresHeavy": false
+          }
+        }
+      },
+      "answers": {
+        "kind": "build",
+        "kindConf": 0.95,
+        "depth": 1.0,
+        "depthConf": 0.9,
+        "heavy": 0.2,
+        "risky": 0.1,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "decided": true,
+        "placement": "delegate",
+        "role": "worker",
+        "tier": "balanced",
+        "effort": "medium",
+        "mainEffort": "medium",
+        "confirm": false
+      }
+    },
+    {
+      "id": "research-light-background-when-heavy-only-off",
+      "$comment": "옵션 delegateHeavyOnly=false: 가벼운 research 도 scout 백그라운드",
+      "policy": {
+        "modifiers": {
+          "delegate": {
+            "baseRequiresHeavy": false
+          }
+        }
+      },
+      "answers": {
+        "kind": "research",
+        "kindConf": 0.95,
+        "depth": 1.0,
+        "depthConf": 0.9,
+        "heavy": 0.3,
+        "risky": 0.1,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "high"
+      },
+      "expect": {
+        "decided": true,
+        "placement": "background",
+        "role": "scout",
+        "tier": "fast",
+        "confirm": false
+      }
+    },
+    {
+      "id": "main-model-on-by-default",
+      "$comment": "§5 10a: routeModel 기본 on(2026-12-07, D-001 개정) — fable 메인의 쉬운 턴은 가드와 함께 haiku 로 내려간다",
+      "answers": {
+        "kind": "chat",
+        "kindConf": 0.99,
+        "depth": 0.0,
+        "depthConf": 0.99,
+        "heavy": 0.02,
+        "risky": 0.05,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "medium",
+        "mainModel": "claude-fable-5-2"
+      },
+      "expect": {
+        "placement": "inline",
+        "mainModel": "haiku",
+        "mainEffort": "low"
+      }
+    },
+    {
+      "id": "main-model-off-when-disabled",
+      "$comment": "§5 10a: routeModel 을 끄면(이전 기본) 쉬운 턴이라도 메인 모델은 그대로",
+      "policy": {
+        "main": {
+          "routeModel": false
+        }
+      },
+      "answers": {
+        "kind": "chat",
+        "kindConf": 0.99,
+        "depth": 0.0,
+        "depthConf": 0.99,
+        "heavy": 0.02,
+        "risky": 0.05,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "medium",
+        "mainModel": "claude-fable-5-2"
+      },
+      "expect": {
+        "placement": "inline",
+        "mainModel": null,
+        "mainEffort": "low"
+      }
+    },
+    {
+      "id": "main-model-switch-light-fable-to-haiku",
+      "$comment": "routeModel on: fable 메인의 쉬운 턴은 haiku 로",
+      "policy": {
+        "main": {
+          "routeModel": true
+        }
+      },
+      "answers": {
+        "kind": "chat",
+        "kindConf": 0.99,
+        "depth": 0.0,
+        "depthConf": 0.99,
+        "heavy": 0.02,
+        "risky": 0.05,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "medium",
+        "mainModel": "claude-fable-5-2"
+      },
+      "expect": {
+        "placement": "inline",
+        "tier": "fast",
+        "mainModel": "haiku",
+        "mainEffort": "low"
+      }
+    },
+    {
+      "id": "main-model-switch-deep-without-guard",
+      "$comment": "가드 없는 0.4.0 이전 동작: fable 메인의 어려운(deep) 턴이 opus 로 내려간다 — GU Q1 에서 60턴 중 13턴. JAO.md 목표 2 와 어긋나는 공백을 기록하는 벡터 (가드 끔 명시 — 2026-12-07 부터 가드가 기본)",
+      "policy": {
+        "main": {
+          "routeModel": true,
+          "modelSwitchGuard": false
+        }
+      },
+      "answers": {
+        "kind": "analyze",
+        "kindConf": 0.95,
+        "depth": 1.8,
+        "depthConf": 0.8,
+        "heavy": 0.3,
+        "risky": 0.1,
+        "prose": 0.3,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "medium",
+        "mainModel": "claude-fable-5-2"
+      },
+      "expect": {
+        "placement": "inline",
+        "tier": "deep",
+        "mainModel": "opus"
+      }
+    },
+    {
+      "id": "main-model-guard-keeps-main-on-deep",
+      "$comment": "D-013 가드: deep 턴에서는 메인(fable)을 유지",
+      "policy": {
+        "main": {
+          "routeModel": true,
+          "modelSwitchGuard": true
+        }
+      },
+      "answers": {
+        "kind": "analyze",
+        "kindConf": 0.95,
+        "depth": 1.8,
+        "depthConf": 0.8,
+        "heavy": 0.3,
+        "risky": 0.1,
+        "prose": 0.3,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "medium",
+        "mainModel": "claude-fable-5-2"
+      },
+      "expect": {
+        "placement": "inline",
+        "tier": "deep",
+        "mainModel": null,
+        "mainEffort": "high"
+      }
+    },
+    {
+      "id": "main-model-guard-light-still-switches",
+      "$comment": "D-013 가드: 쉬운 턴은 그대로 haiku 로 내려간다",
+      "policy": {
+        "main": {
+          "routeModel": true,
+          "modelSwitchGuard": true
+        }
+      },
+      "answers": {
+        "kind": "chat",
+        "kindConf": 0.99,
+        "depth": 0.0,
+        "depthConf": 0.99,
+        "heavy": 0.02,
+        "risky": 0.05,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "medium",
+        "mainModel": "claude-fable-5-2"
+      },
+      "expect": {
+        "placement": "inline",
+        "mainModel": "haiku"
+      }
+    },
+    {
+      "id": "main-model-guard-balanced-fable-to-sonnet",
+      "$comment": "D-013 가드: 보통 턴(balanced)도 메인보다 낮으니 sonnet 으로",
+      "policy": {
+        "main": {
+          "routeModel": true,
+          "modelSwitchGuard": true
+        }
+      },
+      "answers": {
+        "kind": "edit",
+        "kindConf": 0.95,
+        "depth": 0.9,
+        "depthConf": 0.8,
+        "heavy": 0.1,
+        "risky": 0.05,
+        "prose": 0.2,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "medium",
+        "mainModel": "claude-fable-5-2"
+      },
+      "expect": {
+        "placement": "inline",
+        "tier": "balanced",
+        "mainModel": "sonnet"
+      }
+    },
+    {
+      "id": "main-model-switch-up-without-guard",
+      "$comment": "가드 없음: sonnet 메인의 deep 턴은 opus 로 올라간다(0.4.0 이전 동작) (가드 끔 명시 — 2026-12-07 부터 가드가 기본)",
+      "policy": {
+        "main": {
+          "routeModel": true,
+          "modelSwitchGuard": false
+        }
+      },
+      "answers": {
+        "kind": "analyze",
+        "kindConf": 0.95,
+        "depth": 1.8,
+        "depthConf": 0.8,
+        "heavy": 0.3,
+        "risky": 0.1,
+        "prose": 0.3,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "medium",
+        "mainModel": "claude-sonnet-5-5"
+      },
+      "expect": {
+        "placement": "inline",
+        "tier": "deep",
+        "mainModel": "opus"
+      }
+    },
+    {
+      "id": "main-model-guard-never-switches-up",
+      "$comment": "D-013 가드: 메인보다 높은 티어로는 바꾸지 않는다(올리기는 D-010 expert 의 몫)",
+      "policy": {
+        "main": {
+          "routeModel": true,
+          "modelSwitchGuard": true
+        }
+      },
+      "answers": {
+        "kind": "analyze",
+        "kindConf": 0.95,
+        "depth": 1.8,
+        "depthConf": 0.8,
+        "heavy": 0.3,
+        "risky": 0.1,
+        "prose": 0.3,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "medium",
+        "mainModel": "claude-sonnet-5-5"
+      },
+      "expect": {
+        "placement": "inline",
+        "tier": "deep",
+        "mainModel": null
+      }
+    },
+    {
+      "id": "main-model-same-tier-no-switch",
+      "$comment": "결정 티어 = 메인 티어(opus 메인의 deep 턴) → 변경 없음",
+      "policy": {
+        "main": {
+          "routeModel": true
+        }
+      },
+      "answers": {
+        "kind": "analyze",
+        "kindConf": 0.95,
+        "depth": 1.8,
+        "depthConf": 0.8,
+        "heavy": 0.3,
+        "risky": 0.1,
+        "prose": 0.3,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "medium",
+        "mainModel": "claude-opus-5-5"
+      },
+      "expect": {
+        "placement": "inline",
+        "tier": "deep",
+        "mainModel": null
+      }
+    },
+    {
+      "id": "main-model-unknown-main-switches-without-guard",
+      "$comment": "메인 모델을 모르면(세션 첫 턴) 가드 없는 쪽은 결정 모델로 바꾼다(이전 동작) (가드 끔 명시 — 2026-12-07 부터 가드가 기본)",
+      "policy": {
+        "main": {
+          "routeModel": true,
+          "modelSwitchGuard": false
+        }
+      },
+      "answers": {
+        "kind": "chat",
+        "kindConf": 0.99,
+        "depth": 0.0,
+        "depthConf": 0.99,
+        "heavy": 0.02,
+        "risky": 0.05,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "medium"
+      },
+      "expect": {
+        "placement": "inline",
+        "mainModel": "haiku"
+      }
+    },
+    {
+      "id": "main-model-guard-unknown-main-no-switch",
+      "$comment": "D-013 가드: 메인 모델을 모르면 비교할 수 없으니 바꾸지 않는다(개방)",
+      "policy": {
+        "main": {
+          "routeModel": true,
+          "modelSwitchGuard": true
+        }
+      },
+      "answers": {
+        "kind": "chat",
+        "kindConf": 0.99,
+        "depth": 0.0,
+        "depthConf": 0.99,
+        "heavy": 0.02,
+        "risky": 0.05,
+        "prose": 0.1,
+        "continuity": 0.9
+      },
+      "current": {
+        "mainEffort": "medium"
+      },
+      "expect": {
+        "placement": "inline",
+        "mainModel": null
+      }
+    },
+    {"id": "sticky-undecided-shallow-keeps-previous-sonnet", "$comment": "§5 10b(D-015): 결정 없음 + 직전 턴 sonnet + depth 0.6 < 1.0 → sonnet 유지(fable 복귀 안 함)", "policy": {"main": {"routeModel": true, "stickyModel": true}}, "answers": {"kind": "edit", "kindConf": 0.45, "depth": 0.6, "depthConf": 0.8, "heavy": 0.3, "risky": 0.1, "prose": 0.4, "continuity": 0.7}, "current": {"mainEffort": "medium", "mainModel": "claude-fable-5-2", "prevMainModel": "sonnet"}, "expect": {"decided": false, "stickyModel": "sonnet"}},
+    {"id": "sticky-undecided-haiku-floor-sonnet", "$comment": "§5 10b: 직전 턴 haiku 라도 결정 없음 턴은 하한 balanced → sonnet", "policy": {"main": {"routeModel": true, "stickyModel": true}}, "answers": {"kind": "lookup", "kindConf": 0.4, "depth": 0.5, "depthConf": 0.8, "heavy": 0.2, "risky": 0.05, "prose": 0.3, "continuity": 0.8}, "current": {"mainEffort": "medium", "mainModel": "claude-fable-5-2", "prevMainModel": "haiku"}, "expect": {"decided": false, "stickyModel": "sonnet"}},
+    {"id": "sticky-undecided-deep-returns-to-main", "$comment": "§5 10b: depth 1.4 ≥ stickyMaxDepth 1.0 → 유지 없음(기본 모델로 복귀)", "policy": {"main": {"routeModel": true, "stickyModel": true}}, "answers": {"kind": "edit", "kindConf": 0.45, "depth": 1.4, "depthConf": 0.8, "heavy": 0.4, "risky": 0.1, "prose": 0.4, "continuity": 0.7}, "current": {"mainEffort": "medium", "mainModel": "claude-fable-5-2", "prevMainModel": "sonnet"}, "expect": {"decided": false, "stickyModel": null}},
+    {"id": "sticky-undecided-previous-was-main", "$comment": "§5 10b: 직전 턴이 기본 모델이면 유지할 것이 없다", "policy": {"main": {"routeModel": true, "stickyModel": true}}, "answers": {"kind": "edit", "kindConf": 0.45, "depth": 0.6, "depthConf": 0.8, "heavy": 0.3, "risky": 0.1, "prose": 0.4, "continuity": 0.7}, "current": {"mainEffort": "medium", "mainModel": "claude-fable-5-2", "prevMainModel": "claude-fable-5-2"}, "expect": {"decided": false, "stickyModel": null}},
+    {"id": "sticky-off-when-disabled", "$comment": "§5 10b: stickyModel 을 끄면(이전 기본) routeModel 만 켜진 상태 — 결정 없음 턴은 기본 모델로 복귀", "policy": {"main": {"routeModel": true, "stickyModel": false}}, "answers": {"kind": "edit", "kindConf": 0.45, "depth": 0.6, "depthConf": 0.8, "heavy": 0.3, "risky": 0.1, "prose": 0.4, "continuity": 0.7}, "current": {"mainEffort": "medium", "mainModel": "claude-fable-5-2", "prevMainModel": "sonnet"}, "expect": {"decided": false, "stickyModel": null}},
+    {"id": "sticky-on-by-default", "$comment": "§5 10b: stickyModel 기본 on(2026-12-07, D-001 개정) — 기본 정책만으로 결정 없음 + 직전 sonnet + depth 0.6 → sonnet 유지", "answers": {"kind": "edit", "kindConf": 0.45, "depth": 0.6, "depthConf": 0.8, "heavy": 0.3, "risky": 0.1, "prose": 0.4, "continuity": 0.7}, "current": {"mainEffort": "medium", "mainModel": "claude-fable-5-2", "prevMainModel": "sonnet"}, "expect": {"decided": false, "stickyModel": "sonnet"}}
   ]
 }

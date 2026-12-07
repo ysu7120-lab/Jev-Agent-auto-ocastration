@@ -1,6 +1,6 @@
 {
   "$comment": "JAO 표준 기본 라우팅 정책 v0.1. 분류 결과(kind·depth·heavy·risky·prose·continuity)를 배치(placement)·역할(role)·모델 티어(tier)·추론 깊이(effort)로 바꾸는 규칙. 결정 절차는 JAO-SPEC.md §5, 구현은 plugins/jao-orchestrator/hooks/policy.ts 와 eval/run_eval.py, 검증 벡터는 vectors.json.",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "tiers": {
     "$comment": "티어 → Claude Code 모델 별칭. Agent 도구의 model 값과 같은 어휘(haiku·sonnet·opus·fable)를 쓴다.",
     "fast": "haiku",
@@ -8,9 +8,19 @@
     "deep": "opus",
     "apex": "fable"
   },
-  "tierOrder": ["fast", "balanced", "deep", "apex"],
+  "tierOrder": [
+    "fast",
+    "balanced",
+    "deep",
+    "apex"
+  ],
   "apexEnabled": false,
-  "effortOrder": ["low", "medium", "high", "xhigh"],
+  "effortOrder": [
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+  ],
   "thresholds": {
     "minKindConfidence": 0.5,
     "minDepthConfidence": 0.5,
@@ -24,19 +34,89 @@
     "depthDown": 0.5
   },
   "kinds": {
-    "chat":     { "placement": "inline",     "tier": "fast",     "effort": "low",    "role": null,     "delegateWhen": [] },
-    "lookup":   { "placement": "inline",     "tier": "fast",     "effort": "low",    "role": "scout",  "delegateWhen": ["heavy", "offTopic"] },
-    "edit":     { "placement": "inline",     "tier": "balanced", "effort": "low",    "role": "worker", "delegateWhen": ["heavy", "offTopic", "deep"], "roleWhen": { "prose": "writer" } },
-    "build":    { "placement": "delegate",   "tier": "balanced", "effort": "medium", "role": "worker", "delegateWhen": [], "roleWhen": { "prose": "writer" } },
-    "analyze":  { "placement": "inline",     "tier": "deep",     "effort": "high",   "role": "expert", "delegateWhen": ["heavy", "offTopic"] },
-    "research": { "placement": "background", "tier": "fast",     "effort": "low",    "role": "scout",  "delegateWhen": [] },
-    "plan":     { "placement": "inline",     "tier": "deep",     "effort": "xhigh",  "role": null,     "delegateWhen": [] },
-    "operate":  { "placement": "inline",     "tier": "balanced", "effort": "medium", "role": null,     "delegateWhen": [], "neverDelegate": true }
+    "chat": {
+      "placement": "inline",
+      "tier": "fast",
+      "effort": "low",
+      "role": null,
+      "delegateWhen": []
+    },
+    "lookup": {
+      "placement": "inline",
+      "tier": "fast",
+      "effort": "low",
+      "role": "scout",
+      "delegateWhen": [
+        "heavy",
+        "offTopic"
+      ]
+    },
+    "edit": {
+      "placement": "inline",
+      "tier": "balanced",
+      "effort": "low",
+      "role": "worker",
+      "delegateWhen": [
+        "heavy",
+        "offTopic",
+        "deep"
+      ],
+      "roleWhen": {
+        "prose": "writer"
+      }
+    },
+    "build": {
+      "placement": "delegate",
+      "tier": "balanced",
+      "effort": "medium",
+      "role": "worker",
+      "delegateWhen": [],
+      "roleWhen": {
+        "prose": "writer"
+      }
+    },
+    "analyze": {
+      "placement": "inline",
+      "tier": "deep",
+      "effort": "high",
+      "role": "expert",
+      "delegateWhen": [
+        "heavy",
+        "offTopic"
+      ]
+    },
+    "research": {
+      "placement": "background",
+      "tier": "fast",
+      "effort": "low",
+      "role": "scout",
+      "delegateWhen": []
+    },
+    "plan": {
+      "placement": "inline",
+      "tier": "deep",
+      "effort": "xhigh",
+      "role": null,
+      "delegateWhen": []
+    },
+    "operate": {
+      "placement": "inline",
+      "tier": "balanced",
+      "effort": "medium",
+      "role": null,
+      "delegateWhen": [],
+      "neverDelegate": true
+    }
   },
   "modifiers": {
     "depth": {
       "$comment": "effort = effortByScore[floor(depth + 0.5)] (depth 신뢰도 ≥ minDepthConfidence 일 때만). depth ≥ depthUp 이면 티어 한 단계 위, depth ≤ depthDown 이면 한 단계 아래.",
-      "effortByScore": ["low", "medium", "high", "xhigh"]
+      "effortByScore": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ]
     },
     "risky": {
       "$comment": "되돌리기 어려운 실행은 자동 위임하지 않는다. 메인 세션이 직접, 깊은 티어·high 이상 추론으로, 실행 전 사용자 확인을 거쳐 처리한다.",
@@ -47,27 +127,75 @@
     },
     "offTopic": {
       "$comment": "주제 전환(continuity < thresholds.offTopic). 실질 작업이면 새 세션을 권하고, 가벼운 작업이면 서브에이전트로 격리해 메인 컨텍스트를 지킨다.",
-      "substantialKinds": ["build", "analyze", "research", "plan"],
+      "substantialKinds": [
+        "build",
+        "analyze",
+        "research",
+        "plan"
+      ],
       "substantialPlacement": "session",
-      "lightKinds": ["lookup", "edit"],
+      "lightKinds": [
+        "lookup",
+        "edit"
+      ],
       "lightPlacement": "delegate"
+    },
+    "delegate": {
+      "$comment": "baseRequiresHeavy(기본 true, D-012): kinds.<k>.placement 가 delegate/background 인 기본 배치는 heavy(많이 읽어야 함)일 때만 유지하고, 아니면 inline. 플래그(delegateWhen·offTopic)로 생기는 위임은 그대로다. 근거: A/B v2 에서 가벼운 build 위임이 기준선보다 +20% 비쌌고, 절제 실험(2026-12-05)에서 이 옵션이 worker 과제 비용을 JAO 대비 −13%, 소요를 절반으로 줄였다(성공률 같음). false 로 두면 0.3.0 이전 동작.",
+      "baseRequiresHeavy": true
     }
   },
   "main": {
-    "$comment": "메인 세션은 모델을 바꾸지 않는다(프롬프트 캐시 보호). effort 만 조절한다. 위임 턴의 메인 effort 는 delegateEffort.",
+    "$comment": "메인 모델 전환(2026-12-07, D-001 개정 — 사용자 결정): routeModel · modelSwitchGuard · stickyModel 은 기본 참. 쉬운·보통 inline 턴은 메인보다 낮은 티어로 내려가고(§5 10a), 어려운(deep) 턴과 올라가는 전환은 가드가 막고(D-013 — GU 세트 Q1(2026-12-06)에서 가드 없이는 fable 메인의 어려운 턴 13/60 이 opus 로 내려갔다), 결정 없음 턴은 직전 턴의 낮은 모델을 유지한다(§5 10b, D-015: depth 가 stickyMaxDepth(1.0) 미만일 때만, 하한 티어는 stickyFloorTier(balanced); 복귀마다 캐시 재작성 +$0.17). 측정 v3(2026-12-07, 12세션): 이 묶음은 B-fable 대비 가벼운 세션 −33% · 섞인 세션 +17% · 전체 +2.2%, 품질은 사람 판정으로 차이 없음. routeModel=false 가 이전 기본(메인 모델 불변, effort 만 조절). 위임 턴의 메인 effort 는 delegateEffort.",
     "routeEffort": true,
-    "routeModel": false,
-    "delegateEffort": "medium"
+    "routeModel": true,
+    "delegateEffort": "medium",
+    "modelSwitchGuard": true,
+    "stickyModel": true,
+    "stickyMaxDepth": 1.0,
+    "stickyFloorTier": "balanced"
   },
   "roles": {
-    "scout":  { "agent": "jao-orchestrator:scout",  "purpose": "읽기 전용 탐색·조사·조회. 압축된 브리프를 돌려준다.", "defaultTier": "fast",     "defaultEffort": "low" },
-    "worker": { "agent": "jao-orchestrator:worker", "purpose": "명세가 분명한 구현·편집. 변경 요약과 검증 결과를 돌려준다.", "defaultTier": "balanced", "defaultEffort": "medium" },
-    "expert": { "agent": "jao-orchestrator:expert", "purpose": "원인 분석·리뷰·비교 검토·데이터 분석. 근거와 결론을 돌려주고, 산출물은 새 파일로 저장해 경로를 돌려준다. 기존 파일은 바꾸지 않는다.", "defaultTier": "deep",     "defaultEffort": "high" },
-    "writer": { "agent": "jao-orchestrator:writer", "purpose": "한국어 문서·보고서·이메일·번역 작성. 완성 원고를 파일로 저장하고 위치를 돌려준다.", "defaultTier": "balanced", "defaultEffort": "medium" }
+    "scout": {
+      "agent": "jao-orchestrator:scout",
+      "purpose": "읽기 전용 탐색·조사·조회. 압축된 브리프를 돌려준다.",
+      "defaultTier": "fast",
+      "defaultEffort": "low"
+    },
+    "worker": {
+      "agent": "jao-orchestrator:worker",
+      "purpose": "명세가 분명한 구현·편집. 변경 요약과 검증 결과를 돌려준다.",
+      "defaultTier": "balanced",
+      "defaultEffort": "medium"
+    },
+    "expert": {
+      "agent": "jao-orchestrator:expert",
+      "purpose": "원인 분석·리뷰·비교 검토·데이터 분석. 근거와 결론을 돌려주고, 산출물은 새 파일로 저장해 경로를 돌려준다. 기존 파일은 바꾸지 않는다.",
+      "defaultTier": "deep",
+      "defaultEffort": "high",
+      "$comment": "D-010: expert 는 품질 축. 티어는 메인 모델 이상(tierAtLeastMain). 메인이 이미 최상위 티어면 위임하지 않고 그 턴의 메인 effort 를 whenMainIsTop.effort 로 올린다. effort 기본 규칙(high, depth≥2.5 → xhigh)은 그대로.",
+      "tierAtLeastMain": true,
+      "whenMainIsTop": {
+        "placement": "inline",
+        "effort": "xhigh"
+      }
+    },
+    "writer": {
+      "agent": "jao-orchestrator:writer",
+      "purpose": "한국어 문서·보고서·이메일·번역 작성. 완성 원고를 파일로 저장하고 위치를 돌려준다.",
+      "defaultTier": "balanced",
+      "defaultEffort": "medium"
+    }
   },
   "handback": {
-    "$comment": "서브에이전트가 메인 세션에 돌려주는 결과의 상한. 메인 컨텍스트 보호의 핵심 규칙.",
+    "$comment": "서브에이전트가 메인 세션에 돌려주는 결과의 상한. 메인 컨텍스트 보호의 핵심 규칙. relayVerbatim(옵션, 기본 false): 핸드백이 상한 이내이고 사용자가 바로 읽어도 되는 글이면 다시 쓰지 않고 한 줄 머리말만 붙여 그대로 전달하게 한다(메인 출력 토큰 절약, D-011).",
     "maxLines": 15,
-    "preferPathsOverContent": true
+    "preferPathsOverContent": true,
+    "relayVerbatim": false
+  },
+  "approval": {
+    "$comment": "짧은 승인 응답('네, 시작' 등) 처리. sendOffer(옵션, 2026-12-07 부터 기본 true — D-001 개정 묶음의 하나): 요청이 maxChars 이하이고 로케일의 approval_cues 로 시작하면 어시스턴트의 마지막 메시지 끝(제안)을 state.offer 로 함께 보내, 분류기가 승인된 일의 성격으로 판단하게 한다(D-011).",
+    "sendOffer": true,
+    "maxChars": 30
   }
 }

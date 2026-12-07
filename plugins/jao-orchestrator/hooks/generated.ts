@@ -2,32 +2,58 @@
 // Edit the spec files and run `python tools/sync_intents.py`.
 import type { IntentSet, Locale, Policy, Vector } from './types'
 
-export const SPEC_VERSION = "0.1.0"
+export const SPEC_VERSION = "0.4.0"
 
 /** The Jev question sets, by locale (spec/intents.*.json). */
 export const INTENTS: Record<Locale, IntentSet> = {
   ko: {
-    "version": "0.1.0",
+    "version": "0.4.0",
     "locale": "ko",
-    "jev_model": "jev-latest",
+    "jev_model": "jev-1.14.0",
+    "approval_cues": [
+      "네",
+      "예",
+      "응",
+      "그래",
+      "그렇게",
+      "좋아",
+      "좋아요",
+      "좋다",
+      "좋습니다",
+      "오케이",
+      "진행",
+      "시작",
+      "착수",
+      "승인",
+      "계속",
+      "해줘",
+      "해라",
+      "하자",
+      "하세요",
+      "ㅇㅇ",
+      "ok",
+      "okay",
+      "yes",
+      "go"
+    ],
     "questions": {
       "kind": {
         "type": "choice",
-        "instructions": "`state.request`는 사용자가 AI 어시스턴트에게 보낸 요청이다. 이 요청을 처리하려면 어떤 성격의 일을 해야 하는지 고른다. 요청의 주제(코드·보험·마케팅 등)가 아니라 '해야 하는 일의 성격'으로 판단한다. 두 성격이 섞이면 결과물을 내기 위해 실제로 가장 많은 일을 해야 하는 쪽을 고른다. 어미 단서: '~이 뭐야 / 어떻게 해'는 lookup, '~해줘(고쳐·바꿔·번역·요약)'는 edit, '~만들어줘 / 구현해줘 / 작성해줘'는 build, '왜 ~한지 / 원인 / 비교 / 검토 / 리뷰'는 analyze, '조사해줘 / 찾아봐 / 파악해줘(여러 출처)'는 research, '어떻게 할지 정하자 / 설계 / 전략 / 로드맵'은 plan, '실행해 / 배포해 / 삭제해 / 정리해(파일·서버)'는 operate.",
+        "instructions": "`state.request`는 사용자가 AI 어시스턴트에게 보낸 요청이다. 이 요청을 처리하려면 어떤 성격의 일을 해야 하는지 고른다. 요청의 주제(코드·보험·마케팅 등)가 아니라 '해야 하는 일의 성격'으로 판단한다. 두 성격이 섞이면 결과물을 내기 위해 실제로 가장 많은 일을 해야 하는 쪽을 고른다. 어미 단서: '~이 뭐야 / 어떻게 해'는 lookup, '~해줘(고쳐·바꿔·번역·요약)'는 edit, '~만들어줘 / 구현해줘 / 작성해줘'는 build, '왜 ~한지 / 원인 / 비교 / 검토 / 리뷰'는 analyze, '조사해줘 / 찾아봐 / 파악해줘(여러 출처)'는 research, '어떻게 할지 정하자 / 설계 / 전략 / 로드맵'은 plan, '실행해 / 배포해 / 삭제해 / 정리해(파일·서버)'는 operate. `state.offer` 가 있으면 사용자가 어시스턴트의 제안을 짧게 승인한 것이므로, `state.request` 의 글자가 아니라 승인된 일(`state.offer` 에 적힌 제안)을 기준으로 판단한다.",
         "criteria": {
           "chat": "잡담·인사·감사·짧은 반응·한 줄 의견. 도구를 쓰지 않고 한두 문장으로 답하면 끝난다. (예: '고마워', 'ㅋㅋ 그렇네', '넌 어떻게 생각해?')",
-          "lookup": "사실·정의·용법·간단한 방법 하나를 묻는 질문. 아는 것을 답하거나 한 번 찾아보면 끝난다. 결과물을 만들거나 판단을 내리지 않는다. (예: '~가 뭐야', '~하는 법 알려줘', '이 옵션 뜻이 뭐지')",
+          "lookup": "사실·정의·용법·간단한 방법 하나를 묻는 질문. 아는 것을 답하거나 한 번 찾아보면 끝난다. 파일·폴더·표·문서 안에서 개수·날짜·금액·언급 여부 같은 값 하나를 찾아 알려주는 것도 여기다 — 파일을 바꾸거나 옮기지 않으면 operate 가 아니고, 원인이나 좋고 나쁨을 따지지 않으면 analyze 가 아니다. 결과물을 만들거나 판단을 내리지 않는다. (예: '~가 뭐야', '~하는 법 알려줘', '이 옵션 뜻이 뭐지', '견적서 폴더에 파일 몇 개 있어?', '메모에 마감일 적혀 있었나?')",
           "edit": "이미 있는 글·코드·데이터를 국소적으로 바꾸는 일. 오타·문구 수정, 이름 바꾸기, 포맷 정리, 번역, 요약, 형식 변환. 무엇을 어떻게 바꿀지가 이미 정해져 있다. (예: '이 문단 영어로 번역해줘', '변수명 바꿔줘', '표로 정리해줘')",
           "build": "정해진 결과물을 새로 만드는 일. 기능 구현, 스크립트·쿼리 작성, 문서·보고서·기획서·이메일 작성, 테스트 작성. 요구사항이 비교적 분명하고 결과물의 형태가 정해져 있다. (예: '~기능 추가해줘', '보고서 초안 써줘', '크롤러 만들어줘')",
-          "analyze": "원인·근거를 따져 판단을 내리는 일. 버그·장애 원인 추적, 데이터 분석, 대안 비교·검토, 코드·문서 리뷰, 타당성 평가. 결론보다 추론 과정이 핵심이다. (예: '왜 500 에러가 나지', '두 방식 장단점 비교해줘', '이 코드 리뷰해줘')",
+          "analyze": "원인·근거를 따져 판단을 내리는 일. 버그·장애 원인 추적, 데이터 분석, 대안 비교·검토, 코드·문서 리뷰, 타당성 평가. 결론보다 추론 과정이 핵심이다. 값 하나를 찾아 알려주는 것(lookup)이나 정해진 형식으로 옮겨 적는 것(edit)은 아니다. (예: '왜 500 에러가 나지', '두 방식 장단점 비교해줘', '이 코드 리뷰해줘')",
           "research": "여러 출처를 넓게 조사·탐색해 모으는 일. 자료 수집, 시장·기술·규제 동향 조사, 코드베이스 전체 구조 파악, 선행 사례 찾기. 많이 읽는 것이 일의 대부분이다. (예: '~동향 조사해서 정리해줘', '이 저장소 구조 파악해줘', '관련 논문 찾아봐')",
           "plan": "방향을 정하는 일. 설계·아키텍처, 전략·로드맵, 우선순위·의사결정, 요구사항 정리, 접근 방법 논의. 정답보다 판단과 트레이드오프가 핵심이다. (예: '어떻게 설계할지 같이 보자', '다음 분기 뭘 먼저 할까', '구조를 어떻게 잡아야 해')",
-          "operate": "실제로 실행하는 일. 배포, 서버·설정 변경, 패키지 설치, 파일 정리·이동·삭제, 반복 작업 수행, 명령 실행. 결과물보다 '실행된 상태'가 목적이다. (예: '배포해', 'prod 설정 바꿔', '이 폴더 정리해', '테스트 돌려봐')"
+          "operate": "실제로 실행하는 일. 배포, 서버·설정 변경, 패키지 설치, 파일 정리·이동·삭제, 반복 작업 수행, 명령 실행. 결과물보다 '실행된 상태'가 목적이다. 파일·폴더를 바꾸지 않고 안에 뭐가 있는지 세거나 찾아 알려주기만 하면 operate 가 아니라 lookup 이다. (예: '배포해', 'prod 설정 바꿔', '이 폴더 정리해', '테스트 돌려봐')"
         }
       },
       "depth": {
         "type": "score",
-        "instructions": "`state.request`를 잘 처리하려면 단계적 추론(생각)이 얼마나 필요한가. 답의 길이가 아니라 판단의 어려움으로 본다.",
+        "instructions": "`state.request`를 잘 처리하려면 단계적 추론(생각)이 얼마나 필요한가. 답의 길이가 아니라 판단의 어려움으로 본다. `state.offer` 가 있으면 사용자가 어시스턴트의 제안을 짧게 승인한 것이므로, `state.request` 의 글자가 아니라 승인된 일(`state.offer` 에 적힌 제안)을 기준으로 판단한다.",
         "criteria": [
           "거의 필요 없음 — 바로 답하거나 바로 실행하면 된다",
           "약간 — 몇 단계 확인하거나 간단히 조합하면 된다",
@@ -37,7 +63,7 @@ export const INTENTS: Record<Locale, IntentSet> = {
       },
       "heavy": {
         "type": "noul",
-        "instructions": "`state.request`를 수행하려면 많은 분량의 파일·문서·검색 결과·대화 기록을 읽어 들여야 한다.",
+        "instructions": "`state.request`를 수행하려면 많은 분량의 파일·문서·검색 결과·대화 기록을 읽어 들여야 한다. `state.offer` 가 있으면 사용자가 어시스턴트의 제안을 짧게 승인한 것이므로, `state.request` 의 글자가 아니라 승인된 일(`state.offer` 에 적힌 제안)을 기준으로 판단한다.",
         "criteria": {
           "true": "여러 파일, 긴 문서, 저장소 전체, 다수의 검색 결과를 읽어야 한다",
           "false": "요청문 자체나 한두 개의 짧은 자료만 보면 된다"
@@ -45,7 +71,7 @@ export const INTENTS: Record<Locale, IntentSet> = {
       },
       "risky": {
         "type": "noul",
-        "instructions": "`state.request`를 실제로 수행하면 운영 환경·실제 돈·인증 정보·이미 공개된 것이 바뀌거나, 되돌릴 수 없는 삭제·변경이 생긴다. 그런 것을 다루는 코드를 작성하거나 로컬에서 테스트만 하는 것은 해당하지 않는다.",
+        "instructions": "`state.request`를 실제로 수행하면 운영 환경·실제 돈·인증 정보·이미 공개된 것이 바뀌거나, 되돌릴 수 없는 삭제·변경이 생긴다. 그런 것을 다루는 코드를 작성하거나 로컬에서 테스트만 하는 것은 해당하지 않는다. `state.offer` 가 있으면 사용자가 어시스턴트의 제안을 짧게 승인한 것이므로, `state.request` 의 글자가 아니라 승인된 일(`state.offer` 에 적힌 제안)을 기준으로 판단한다.",
         "criteria": {
           "true": "운영 DB·서버·배포·결제·권한·외부 발송(이메일·게시)·대량 삭제처럼 되돌리기 어려운 실행",
           "false": "코드·문서 작성, 조회, 로컬 테스트, 쉽게 되돌릴 수 있는 변경"
@@ -53,7 +79,7 @@ export const INTENTS: Record<Locale, IntentSet> = {
       },
       "prose": {
         "type": "noul",
-        "instructions": "`state.request`의 결과물은 코드나 명령이 아니라 사람이 읽는 글(문서·보고서·기획서·이메일·번역문·요약문·설명)이다.",
+        "instructions": "`state.request`의 결과물은 코드나 명령이 아니라 사람이 읽는 글(문서·보고서·기획서·이메일·번역문·요약문·설명)이다. `state.offer` 가 있으면 사용자가 어시스턴트의 제안을 짧게 승인한 것이므로, `state.request` 의 글자가 아니라 승인된 일(`state.offer` 에 적힌 제안)을 기준으로 판단한다.",
         "criteria": {
           "true": "글·문서·번역·요약·설명문이 결과물이다",
           "false": "코드·설정·스크립트·실행 결과·데이터가 결과물이거나, 결과물이 따로 없다"
@@ -73,27 +99,43 @@ export const INTENTS: Record<Locale, IntentSet> = {
     }
   },
   en: {
-    "version": "0.1.0",
+    "version": "0.4.0",
     "locale": "en",
-    "jev_model": "jev-latest",
+    "jev_model": "jev-1.14.0",
+    "approval_cues": [
+      "yes",
+      "yep",
+      "yeah",
+      "ok",
+      "okay",
+      "sure",
+      "go",
+      "go ahead",
+      "proceed",
+      "continue",
+      "do it",
+      "approved",
+      "please do",
+      "sounds good"
+    ],
     "questions": {
       "kind": {
         "type": "choice",
-        "instructions": "`state.request` is a request a user sent to an AI assistant. Pick the nature of the work needed to handle it. Judge by what has to be done, not by the topic (code, insurance, marketing). When two natures mix, pick the one that accounts for most of the actual work. Cues: 'what is / how do I' is lookup; 'fix / change / translate / summarize this' is edit; 'make / implement / write' is build; 'why / root cause / compare / review' is analyze; 'investigate / look into / survey (many sources)' is research; 'how should we / design / strategy / roadmap' is plan; 'run / deploy / delete / clean up (files, servers)' is operate.",
+        "instructions": "`state.request` is a request a user sent to an AI assistant. Pick the nature of the work needed to handle it. Judge by what has to be done, not by the topic (code, insurance, marketing). When two natures mix, pick the one that accounts for most of the actual work. Cues: 'what is / how do I' is lookup; 'fix / change / translate / summarize this' is edit; 'make / implement / write' is build; 'why / root cause / compare / review' is analyze; 'investigate / look into / survey (many sources)' is research; 'how should we / design / strategy / roadmap' is plan; 'run / deploy / delete / clean up (files, servers)' is operate. If `state.offer` is present, the user is briefly approving the assistant's proposal: judge the approved work described in `state.offer`, not the words of `state.request`.",
         "criteria": {
           "chat": "Small talk, greetings, thanks, a short reaction, a one-line opinion. Answered in a sentence or two with no tools. (e.g. 'thanks!', 'lol true', 'what do you think?')",
-          "lookup": "A question about one fact, definition, usage or simple how-to. Answered from knowledge or one quick look. Nothing is produced and nothing is judged. (e.g. 'what is X', 'how do I do Y', 'what does this flag mean')",
+          "lookup": "A question about one fact, definition, usage or simple how-to. Answered from knowledge or one quick look. Also a single value found inside a file, folder, table or document — a count, a date, an amount, whether something was mentioned — as long as nothing is changed or moved (that would be operate) and no cause or quality is judged (that would be analyze). Nothing is produced and nothing is judged. (e.g. 'what is X', 'how do I do Y', 'what does this flag mean', 'how many files are in the quotes folder?', 'did the memo mention a deadline?')",
           "edit": "A local change to text, code or data that already exists: typo and wording fixes, renames, formatting, translation, summarization, format conversion. What to change and how is already decided. (e.g. 'translate this paragraph', 'rename this variable', 'turn this into a table')",
           "build": "Creating a defined deliverable from scratch: implementing a feature, writing a script or query, writing a document, report, proposal or email, writing tests. Requirements are fairly clear and the shape of the result is known. (e.g. 'add feature X', 'draft the report', 'build a crawler')",
-          "analyze": "Reasoning about causes and evidence to reach a judgment: tracing a bug or outage, analyzing data, comparing alternatives, reviewing code or documents, assessing feasibility. The reasoning is the point. (e.g. 'why do we get a 500', 'compare these two approaches', 'review this code')",
+          "analyze": "Reasoning about causes and evidence to reach a judgment: tracing a bug or outage, analyzing data, comparing alternatives, reviewing code or documents, assessing feasibility. The reasoning is the point. Finding one value (lookup) or transcribing into a given format (edit) is not analysis. (e.g. 'why do we get a 500', 'compare these two approaches', 'review this code')",
           "research": "Broad investigation across many sources: gathering material, surveying market, technology or regulatory trends, mapping a whole codebase, finding prior art. Reading is most of the work. (e.g. 'survey the trends and summarize', 'map this repository', 'find related papers')",
           "plan": "Deciding direction: design and architecture, strategy and roadmaps, prioritization and decisions, requirements shaping, discussing approaches. Judgment and trade-offs matter more than a single right answer. (e.g. 'let's design this together', 'what should we do first next quarter', 'how should we structure this')",
-          "operate": "Actually carrying something out: deploying, changing servers or settings, installing packages, organizing, moving or deleting files, running repetitive tasks, executing commands. The goal is a changed state, not a deliverable. (e.g. 'deploy it', 'change the prod setting', 'clean up this folder', 'run the tests')"
+          "operate": "Actually carrying something out: deploying, changing servers or settings, installing packages, organizing, moving or deleting files, running repetitive tasks, executing commands. The goal is a changed state, not a deliverable. Counting or finding what is inside files or folders without changing them is lookup, not operate. (e.g. 'deploy it', 'change the prod setting', 'clean up this folder', 'run the tests')"
         }
       },
       "depth": {
         "type": "score",
-        "instructions": "How much step-by-step reasoning does `state.request` need to be handled well? Judge by difficulty of judgment, not by length of the answer.",
+        "instructions": "How much step-by-step reasoning does `state.request` need to be handled well? Judge by difficulty of judgment, not by length of the answer. If `state.offer` is present, the user is briefly approving the assistant's proposal: judge the approved work described in `state.offer`, not the words of `state.request`.",
         "criteria": [
           "Almost none — answer or act right away",
           "Some — a few checks or a simple combination",
@@ -103,7 +145,7 @@ export const INTENTS: Record<Locale, IntentSet> = {
       },
       "heavy": {
         "type": "noul",
-        "instructions": "Carrying out `state.request` requires reading a large volume of files, documents, search results or conversation history.",
+        "instructions": "Carrying out `state.request` requires reading a large volume of files, documents, search results or conversation history. If `state.offer` is present, the user is briefly approving the assistant's proposal: judge the approved work described in `state.offer`, not the words of `state.request`.",
         "criteria": {
           "true": "Many files, long documents, a whole repository or many search results must be read",
           "false": "Only the request itself or one or two short pieces of material are needed"
@@ -111,7 +153,7 @@ export const INTENTS: Record<Locale, IntentSet> = {
       },
       "risky": {
         "type": "noul",
-        "instructions": "Actually carrying out `state.request` would change a production environment, real money, credentials or something already published, or cause a deletion or change that cannot be undone. Writing code about such things, or testing locally, does not count.",
+        "instructions": "Actually carrying out `state.request` would change a production environment, real money, credentials or something already published, or cause a deletion or change that cannot be undone. Writing code about such things, or testing locally, does not count. If `state.offer` is present, the user is briefly approving the assistant's proposal: judge the approved work described in `state.offer`, not the words of `state.request`.",
         "criteria": {
           "true": "Hard-to-reverse execution: production databases, servers, deployments, payments, permissions, outbound sending (email, posting), mass deletion",
           "false": "Writing code or documents, reading, local testing, easily reversible changes"
@@ -119,7 +161,7 @@ export const INTENTS: Record<Locale, IntentSet> = {
       },
       "prose": {
         "type": "noul",
-        "instructions": "The deliverable of `state.request` is human-readable writing (a document, report, proposal, email, translation, summary, explanation) rather than code or commands.",
+        "instructions": "The deliverable of `state.request` is human-readable writing (a document, report, proposal, email, translation, summary, explanation) rather than code or commands. If `state.offer` is present, the user is briefly approving the assistant's proposal: judge the approved work described in `state.offer`, not the words of `state.request`.",
         "criteria": {
           "true": "Writing, a document, a translation, a summary or an explanation is the deliverable",
           "false": "Code, configuration, scripts, execution results or data are the deliverable, or there is no deliverable"
@@ -142,7 +184,7 @@ export const INTENTS: Record<Locale, IntentSet> = {
 
 /** The default routing policy (spec/routing-policy.default.json). */
 export const DEFAULT_POLICY: Policy = {
-  "version": "0.1.0",
+  "version": "0.4.0",
   "tiers": {
     "fast": "haiku",
     "balanced": "sonnet",
@@ -277,12 +319,19 @@ export const DEFAULT_POLICY: Policy = {
         "edit"
       ],
       "lightPlacement": "delegate"
+    },
+    "delegate": {
+      "baseRequiresHeavy": true
     }
   },
   "main": {
     "routeEffort": true,
-    "routeModel": false,
-    "delegateEffort": "medium"
+    "routeModel": true,
+    "delegateEffort": "medium",
+    "modelSwitchGuard": true,
+    "stickyModel": true,
+    "stickyMaxDepth": 1.0,
+    "stickyFloorTier": "balanced"
   },
   "roles": {
     "scout": {
@@ -301,7 +350,12 @@ export const DEFAULT_POLICY: Policy = {
       "agent": "jao-orchestrator:expert",
       "purpose": "원인 분석·리뷰·비교 검토·데이터 분석. 근거와 결론을 돌려주고, 산출물은 새 파일로 저장해 경로를 돌려준다. 기존 파일은 바꾸지 않는다.",
       "defaultTier": "deep",
-      "defaultEffort": "high"
+      "defaultEffort": "high",
+      "tierAtLeastMain": true,
+      "whenMainIsTop": {
+        "placement": "inline",
+        "effort": "xhigh"
+      }
     },
     "writer": {
       "agent": "jao-orchestrator:writer",
@@ -312,7 +366,12 @@ export const DEFAULT_POLICY: Policy = {
   },
   "handback": {
     "maxLines": 15,
-    "preferPathsOverContent": true
+    "preferPathsOverContent": true,
+    "relayVerbatim": false
+  },
+  "approval": {
+    "sendOffer": true,
+    "maxChars": 30
   }
 }
 
@@ -459,7 +518,7 @@ export const VECTORS: readonly Vector[] = [
       "kindConf": 0.99,
       "depth": 2.0,
       "depthConf": 0.52,
-      "heavy": 0.3,
+      "heavy": 0.8,
       "risky": 0.45,
       "prose": 0.1,
       "continuity": 0.9
@@ -484,7 +543,7 @@ export const VECTORS: readonly Vector[] = [
       "kindConf": 0.98,
       "depth": 1.2,
       "depthConf": 0.8,
-      "heavy": 0.2,
+      "heavy": 0.8,
       "risky": 0.05,
       "prose": 0.9,
       "continuity": 0.9
@@ -507,7 +566,7 @@ export const VECTORS: readonly Vector[] = [
       "kindConf": 0.9,
       "depth": 2.8,
       "depthConf": 0.8,
-      "heavy": 0.4,
+      "heavy": 0.8,
       "risky": 0.1,
       "prose": 0.1,
       "continuity": 0.9
@@ -748,7 +807,7 @@ export const VECTORS: readonly Vector[] = [
       "kindConf": 0.95,
       "depth": 2.0,
       "depthConf": 0.3,
-      "heavy": 0.3,
+      "heavy": 0.8,
       "risky": 0.1,
       "prose": 0.1,
       "continuity": 0.9
@@ -801,6 +860,750 @@ export const VECTORS: readonly Vector[] = [
       "placement": "background",
       "role": "scout",
       "offTopic": false
+    }
+  },
+  {
+    "id": "expert-main-fable-inline-xhigh",
+    "answers": {
+      "kind": "analyze",
+      "kindConf": 0.97,
+      "depth": 2.6,
+      "depthConf": 0.9,
+      "heavy": 0.95,
+      "risky": 0.05,
+      "prose": 0.9,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "medium",
+      "mainModel": "claude-fable-5-2"
+    },
+    "expect": {
+      "decided": true,
+      "placement": "inline",
+      "role": null,
+      "effort": "xhigh",
+      "mainEffort": "xhigh",
+      "confirm": false
+    }
+  },
+  {
+    "id": "expert-main-opus-no-apex-inline-xhigh",
+    "answers": {
+      "kind": "analyze",
+      "kindConf": 0.97,
+      "depth": 2.6,
+      "depthConf": 0.9,
+      "heavy": 0.95,
+      "risky": 0.05,
+      "prose": 0.9,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "medium",
+      "mainModel": "claude-opus-5-5"
+    },
+    "expect": {
+      "decided": true,
+      "placement": "inline",
+      "role": null,
+      "effort": "xhigh",
+      "mainEffort": "xhigh",
+      "confirm": false
+    }
+  },
+  {
+    "id": "expert-main-sonnet-delegates-opus",
+    "answers": {
+      "kind": "analyze",
+      "kindConf": 0.97,
+      "depth": 2.6,
+      "depthConf": 0.9,
+      "heavy": 0.95,
+      "risky": 0.05,
+      "prose": 0.9,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "high",
+      "mainModel": "claude-sonnet-5-5"
+    },
+    "expect": {
+      "decided": true,
+      "placement": "delegate",
+      "role": "expert",
+      "tier": "deep",
+      "model": "opus",
+      "effort": "xhigh",
+      "mainEffort": "medium",
+      "confirm": false
+    }
+  },
+  {
+    "id": "expert-main-unknown-unchanged",
+    "answers": {
+      "kind": "analyze",
+      "kindConf": 0.97,
+      "depth": 2.6,
+      "depthConf": 0.9,
+      "heavy": 0.95,
+      "risky": 0.05,
+      "prose": 0.9,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "medium"
+    },
+    "expect": {
+      "decided": true,
+      "placement": "delegate",
+      "role": "expert",
+      "tier": "deep",
+      "effort": "xhigh",
+      "confirm": false
+    }
+  },
+  {
+    "id": "build-light-inline",
+    "answers": {
+      "kind": "build",
+      "kindConf": 0.95,
+      "depth": 1.0,
+      "depthConf": 0.9,
+      "heavy": 0.2,
+      "risky": 0.1,
+      "prose": 0.1,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "high"
+    },
+    "expect": {
+      "decided": true,
+      "placement": "inline",
+      "role": null,
+      "tier": "balanced",
+      "effort": "medium",
+      "confirm": false
+    }
+  },
+  {
+    "id": "build-heavy-delegates-worker",
+    "answers": {
+      "kind": "build",
+      "kindConf": 0.95,
+      "depth": 1.0,
+      "depthConf": 0.9,
+      "heavy": 0.9,
+      "risky": 0.1,
+      "prose": 0.1,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "high"
+    },
+    "expect": {
+      "decided": true,
+      "placement": "delegate",
+      "role": "worker",
+      "tier": "balanced",
+      "effort": "medium",
+      "mainEffort": "medium",
+      "confirm": false
+    }
+  },
+  {
+    "id": "research-light-inline",
+    "answers": {
+      "kind": "research",
+      "kindConf": 0.95,
+      "depth": 1.0,
+      "depthConf": 0.9,
+      "heavy": 0.3,
+      "risky": 0.1,
+      "prose": 0.1,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "high"
+    },
+    "expect": {
+      "decided": true,
+      "placement": "inline",
+      "role": null,
+      "tier": "fast",
+      "confirm": false
+    }
+  },
+  {
+    "id": "edit-heavy-delegates-regardless-of-base-rule",
+    "answers": {
+      "kind": "edit",
+      "kindConf": 0.95,
+      "depth": 1.0,
+      "depthConf": 0.9,
+      "heavy": 0.9,
+      "risky": 0.1,
+      "prose": 0.1,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "high"
+    },
+    "expect": {
+      "decided": true,
+      "placement": "delegate",
+      "role": "worker",
+      "tier": "balanced",
+      "confirm": false
+    }
+  },
+  {
+    "id": "build-light-delegates-when-heavy-only-off",
+    "policy": {
+      "modifiers": {
+        "delegate": {
+          "baseRequiresHeavy": false
+        }
+      }
+    },
+    "answers": {
+      "kind": "build",
+      "kindConf": 0.95,
+      "depth": 1.0,
+      "depthConf": 0.9,
+      "heavy": 0.2,
+      "risky": 0.1,
+      "prose": 0.1,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "high"
+    },
+    "expect": {
+      "decided": true,
+      "placement": "delegate",
+      "role": "worker",
+      "tier": "balanced",
+      "effort": "medium",
+      "mainEffort": "medium",
+      "confirm": false
+    }
+  },
+  {
+    "id": "research-light-background-when-heavy-only-off",
+    "policy": {
+      "modifiers": {
+        "delegate": {
+          "baseRequiresHeavy": false
+        }
+      }
+    },
+    "answers": {
+      "kind": "research",
+      "kindConf": 0.95,
+      "depth": 1.0,
+      "depthConf": 0.9,
+      "heavy": 0.3,
+      "risky": 0.1,
+      "prose": 0.1,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "high"
+    },
+    "expect": {
+      "decided": true,
+      "placement": "background",
+      "role": "scout",
+      "tier": "fast",
+      "confirm": false
+    }
+  },
+  {
+    "id": "main-model-on-by-default",
+    "answers": {
+      "kind": "chat",
+      "kindConf": 0.99,
+      "depth": 0.0,
+      "depthConf": 0.99,
+      "heavy": 0.02,
+      "risky": 0.05,
+      "prose": 0.1,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "medium",
+      "mainModel": "claude-fable-5-2"
+    },
+    "expect": {
+      "placement": "inline",
+      "mainModel": "haiku",
+      "mainEffort": "low"
+    }
+  },
+  {
+    "id": "main-model-off-when-disabled",
+    "policy": {
+      "main": {
+        "routeModel": false
+      }
+    },
+    "answers": {
+      "kind": "chat",
+      "kindConf": 0.99,
+      "depth": 0.0,
+      "depthConf": 0.99,
+      "heavy": 0.02,
+      "risky": 0.05,
+      "prose": 0.1,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "medium",
+      "mainModel": "claude-fable-5-2"
+    },
+    "expect": {
+      "placement": "inline",
+      "mainModel": null,
+      "mainEffort": "low"
+    }
+  },
+  {
+    "id": "main-model-switch-light-fable-to-haiku",
+    "policy": {
+      "main": {
+        "routeModel": true
+      }
+    },
+    "answers": {
+      "kind": "chat",
+      "kindConf": 0.99,
+      "depth": 0.0,
+      "depthConf": 0.99,
+      "heavy": 0.02,
+      "risky": 0.05,
+      "prose": 0.1,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "medium",
+      "mainModel": "claude-fable-5-2"
+    },
+    "expect": {
+      "placement": "inline",
+      "tier": "fast",
+      "mainModel": "haiku",
+      "mainEffort": "low"
+    }
+  },
+  {
+    "id": "main-model-switch-deep-without-guard",
+    "policy": {
+      "main": {
+        "routeModel": true,
+        "modelSwitchGuard": false
+      }
+    },
+    "answers": {
+      "kind": "analyze",
+      "kindConf": 0.95,
+      "depth": 1.8,
+      "depthConf": 0.8,
+      "heavy": 0.3,
+      "risky": 0.1,
+      "prose": 0.3,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "medium",
+      "mainModel": "claude-fable-5-2"
+    },
+    "expect": {
+      "placement": "inline",
+      "tier": "deep",
+      "mainModel": "opus"
+    }
+  },
+  {
+    "id": "main-model-guard-keeps-main-on-deep",
+    "policy": {
+      "main": {
+        "routeModel": true,
+        "modelSwitchGuard": true
+      }
+    },
+    "answers": {
+      "kind": "analyze",
+      "kindConf": 0.95,
+      "depth": 1.8,
+      "depthConf": 0.8,
+      "heavy": 0.3,
+      "risky": 0.1,
+      "prose": 0.3,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "medium",
+      "mainModel": "claude-fable-5-2"
+    },
+    "expect": {
+      "placement": "inline",
+      "tier": "deep",
+      "mainModel": null,
+      "mainEffort": "high"
+    }
+  },
+  {
+    "id": "main-model-guard-light-still-switches",
+    "policy": {
+      "main": {
+        "routeModel": true,
+        "modelSwitchGuard": true
+      }
+    },
+    "answers": {
+      "kind": "chat",
+      "kindConf": 0.99,
+      "depth": 0.0,
+      "depthConf": 0.99,
+      "heavy": 0.02,
+      "risky": 0.05,
+      "prose": 0.1,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "medium",
+      "mainModel": "claude-fable-5-2"
+    },
+    "expect": {
+      "placement": "inline",
+      "mainModel": "haiku"
+    }
+  },
+  {
+    "id": "main-model-guard-balanced-fable-to-sonnet",
+    "policy": {
+      "main": {
+        "routeModel": true,
+        "modelSwitchGuard": true
+      }
+    },
+    "answers": {
+      "kind": "edit",
+      "kindConf": 0.95,
+      "depth": 0.9,
+      "depthConf": 0.8,
+      "heavy": 0.1,
+      "risky": 0.05,
+      "prose": 0.2,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "medium",
+      "mainModel": "claude-fable-5-2"
+    },
+    "expect": {
+      "placement": "inline",
+      "tier": "balanced",
+      "mainModel": "sonnet"
+    }
+  },
+  {
+    "id": "main-model-switch-up-without-guard",
+    "policy": {
+      "main": {
+        "routeModel": true,
+        "modelSwitchGuard": false
+      }
+    },
+    "answers": {
+      "kind": "analyze",
+      "kindConf": 0.95,
+      "depth": 1.8,
+      "depthConf": 0.8,
+      "heavy": 0.3,
+      "risky": 0.1,
+      "prose": 0.3,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "medium",
+      "mainModel": "claude-sonnet-5-5"
+    },
+    "expect": {
+      "placement": "inline",
+      "tier": "deep",
+      "mainModel": "opus"
+    }
+  },
+  {
+    "id": "main-model-guard-never-switches-up",
+    "policy": {
+      "main": {
+        "routeModel": true,
+        "modelSwitchGuard": true
+      }
+    },
+    "answers": {
+      "kind": "analyze",
+      "kindConf": 0.95,
+      "depth": 1.8,
+      "depthConf": 0.8,
+      "heavy": 0.3,
+      "risky": 0.1,
+      "prose": 0.3,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "medium",
+      "mainModel": "claude-sonnet-5-5"
+    },
+    "expect": {
+      "placement": "inline",
+      "tier": "deep",
+      "mainModel": null
+    }
+  },
+  {
+    "id": "main-model-same-tier-no-switch",
+    "policy": {
+      "main": {
+        "routeModel": true
+      }
+    },
+    "answers": {
+      "kind": "analyze",
+      "kindConf": 0.95,
+      "depth": 1.8,
+      "depthConf": 0.8,
+      "heavy": 0.3,
+      "risky": 0.1,
+      "prose": 0.3,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "medium",
+      "mainModel": "claude-opus-5-5"
+    },
+    "expect": {
+      "placement": "inline",
+      "tier": "deep",
+      "mainModel": null
+    }
+  },
+  {
+    "id": "main-model-unknown-main-switches-without-guard",
+    "policy": {
+      "main": {
+        "routeModel": true,
+        "modelSwitchGuard": false
+      }
+    },
+    "answers": {
+      "kind": "chat",
+      "kindConf": 0.99,
+      "depth": 0.0,
+      "depthConf": 0.99,
+      "heavy": 0.02,
+      "risky": 0.05,
+      "prose": 0.1,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "medium"
+    },
+    "expect": {
+      "placement": "inline",
+      "mainModel": "haiku"
+    }
+  },
+  {
+    "id": "main-model-guard-unknown-main-no-switch",
+    "policy": {
+      "main": {
+        "routeModel": true,
+        "modelSwitchGuard": true
+      }
+    },
+    "answers": {
+      "kind": "chat",
+      "kindConf": 0.99,
+      "depth": 0.0,
+      "depthConf": 0.99,
+      "heavy": 0.02,
+      "risky": 0.05,
+      "prose": 0.1,
+      "continuity": 0.9
+    },
+    "current": {
+      "mainEffort": "medium"
+    },
+    "expect": {
+      "placement": "inline",
+      "mainModel": null
+    }
+  },
+  {
+    "id": "sticky-undecided-shallow-keeps-previous-sonnet",
+    "policy": {
+      "main": {
+        "routeModel": true,
+        "stickyModel": true
+      }
+    },
+    "answers": {
+      "kind": "edit",
+      "kindConf": 0.45,
+      "depth": 0.6,
+      "depthConf": 0.8,
+      "heavy": 0.3,
+      "risky": 0.1,
+      "prose": 0.4,
+      "continuity": 0.7
+    },
+    "current": {
+      "mainEffort": "medium",
+      "mainModel": "claude-fable-5-2",
+      "prevMainModel": "sonnet"
+    },
+    "expect": {
+      "decided": false,
+      "stickyModel": "sonnet"
+    }
+  },
+  {
+    "id": "sticky-undecided-haiku-floor-sonnet",
+    "policy": {
+      "main": {
+        "routeModel": true,
+        "stickyModel": true
+      }
+    },
+    "answers": {
+      "kind": "lookup",
+      "kindConf": 0.4,
+      "depth": 0.5,
+      "depthConf": 0.8,
+      "heavy": 0.2,
+      "risky": 0.05,
+      "prose": 0.3,
+      "continuity": 0.8
+    },
+    "current": {
+      "mainEffort": "medium",
+      "mainModel": "claude-fable-5-2",
+      "prevMainModel": "haiku"
+    },
+    "expect": {
+      "decided": false,
+      "stickyModel": "sonnet"
+    }
+  },
+  {
+    "id": "sticky-undecided-deep-returns-to-main",
+    "policy": {
+      "main": {
+        "routeModel": true,
+        "stickyModel": true
+      }
+    },
+    "answers": {
+      "kind": "edit",
+      "kindConf": 0.45,
+      "depth": 1.4,
+      "depthConf": 0.8,
+      "heavy": 0.4,
+      "risky": 0.1,
+      "prose": 0.4,
+      "continuity": 0.7
+    },
+    "current": {
+      "mainEffort": "medium",
+      "mainModel": "claude-fable-5-2",
+      "prevMainModel": "sonnet"
+    },
+    "expect": {
+      "decided": false,
+      "stickyModel": null
+    }
+  },
+  {
+    "id": "sticky-undecided-previous-was-main",
+    "policy": {
+      "main": {
+        "routeModel": true,
+        "stickyModel": true
+      }
+    },
+    "answers": {
+      "kind": "edit",
+      "kindConf": 0.45,
+      "depth": 0.6,
+      "depthConf": 0.8,
+      "heavy": 0.3,
+      "risky": 0.1,
+      "prose": 0.4,
+      "continuity": 0.7
+    },
+    "current": {
+      "mainEffort": "medium",
+      "mainModel": "claude-fable-5-2",
+      "prevMainModel": "claude-fable-5-2"
+    },
+    "expect": {
+      "decided": false,
+      "stickyModel": null
+    }
+  },
+  {
+    "id": "sticky-off-when-disabled",
+    "policy": {
+      "main": {
+        "routeModel": true,
+        "stickyModel": false
+      }
+    },
+    "answers": {
+      "kind": "edit",
+      "kindConf": 0.45,
+      "depth": 0.6,
+      "depthConf": 0.8,
+      "heavy": 0.3,
+      "risky": 0.1,
+      "prose": 0.4,
+      "continuity": 0.7
+    },
+    "current": {
+      "mainEffort": "medium",
+      "mainModel": "claude-fable-5-2",
+      "prevMainModel": "sonnet"
+    },
+    "expect": {
+      "decided": false,
+      "stickyModel": null
+    }
+  },
+  {
+    "id": "sticky-on-by-default",
+    "answers": {
+      "kind": "edit",
+      "kindConf": 0.45,
+      "depth": 0.6,
+      "depthConf": 0.8,
+      "heavy": 0.3,
+      "risky": 0.1,
+      "prose": 0.4,
+      "continuity": 0.7
+    },
+    "current": {
+      "mainEffort": "medium",
+      "mainModel": "claude-fable-5-2",
+      "prevMainModel": "sonnet"
+    },
+    "expect": {
+      "decided": false,
+      "stickyModel": "sonnet"
     }
   }
 ]

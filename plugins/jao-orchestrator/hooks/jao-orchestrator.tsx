@@ -51,7 +51,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderNode } from 'claude-code'
 import { DEFAULT_POLICY, INTENTS, SPEC_VERSION } from './generated'
-import { DEFAULT_BASE_URL, DEFAULT_MODEL, builtinAnswers, endpoint, parseAnswers, requestBody, requestHeaders } from './jev'
+import { DEFAULT_BASE_URL, DEFAULT_MODEL, averageAnswers, builtinAnswers, endpoint, parseAnswers, requestBody, requestHeaders } from './jev'
 import {
   KINDS,
   bareCommand,
@@ -61,8 +61,12 @@ import {
   describeStatus,
   fnv1a,
   hintText,
+  isApproval,
+  lastAssistantTail,
   ledgerRow,
   mainEffortFor,
+  mainModelFor,
+  stickyMainModel,
   parseMode,
   pendingDecisions,
   recentFrom,
@@ -84,8 +88,12 @@ import type { AgentNote } from './ui-text'
 const TAG = '[jao]'
 const ROSTER_PREFIX = 'jao-orchestrator:'
 /** The plugin's own version (plugin.json); SPEC_VERSION is the standard's. */
-const PLUGIN_VERSION = '0.5.0'
+const PLUGIN_VERSION = '0.8.0'
 const CONTEXT_CHARS = 160
+/** How much of the assistant's last message goes out as `state.offer` on a short approval (D-011). */
+const OFFER_CHARS = 300
+/** The desktop app's end-of-turn question tool; its `ask` is the best `state.offer` a harness can give. */
+const WRAP_UP_TOOL = 'mcp__ccd_turn__wrap_up'
 const LEDGER_MAX_LINES = 5000
 const AGENT_NOTES_MAX = 200
 
@@ -93,6 +101,8 @@ const AGENT_NOTES_MAX = 200
 const band = atom({ plugin: 'jao-orchestrator', key: 'band' } as const, null)
 const bandNumbers = atom({ plugin: 'jao-orchestrator', key: 'bandNumbers' } as const, false)
 const BAND_HIDDEN_KEY = 'jao.bandHidden'
+/** §5 10b input: the previous turn's main model, kept with the conversation (each `-p --resume` turn is a new process). */
+const PREV_MAIN_MODEL = { plugin: 'jao-orchestrator', key: 'prevMainModel' } as const
 
 /**
  * The Agent tool's `model` parameter takes only these aliases, and a tool.call
@@ -116,6 +126,8 @@ interface Config {
   url: string
   jevModel: string
   timeoutMs: number
+  /** Jev calls per classification, averaged (§3.1 self-consistency); 1 = one call. */
+  classifySamples: number
   locale: Locale
   intents: IntentSet
   /** Hash of the question set actually sent, for the ledger. */
@@ -153,6 +165,8 @@ interface State {
   enabled: boolean | null
   /** Whether TYPESAFE_API_KEY has been looked up in the environment. */
   envChecked: boolean
+  /** Samples that reached the last classification (for the ledger). */
+  lastSamples: number
   announced: boolean
   turnDecision: Decision | null
   appliedTurnId: string | undefined
@@ -166,6 +180,14 @@ interface State {
   breaker: ReturnType<typeof breaker>
   /** The ledger file once its folder is known; '' until resolved, null when unavailable. */
   ledgerFile: string | null
+  /** The main loop's model as last seen on turn.step; null before the first turn (D-010 rules then do not apply). */
+  mainModel: string | null
+  /** The model the previous turn actually ran on, after any §5 10a/10b change; null before the first turn (§5 10b input). */
+  prevMainModel: string | null
+  /** The last prompt's classifier answers, kept for an undecided turn's §5 10b check; cleared once the turn consumes them. */
+  lastAnswers: Answers | null
+  /** The question the assistant asked at the end of the last turn (desktop wrap-up ask + button labels); preferred `state.offer` for a short approval (D-011). */
+  lastOffer: string | null
 }
 
 function readConfig(options: Record<string, unknown>): Config {
@@ -182,7 +204,11 @@ function readConfig(options: Record<string, unknown>): Config {
     forced === 'builtin' ? 'builtin' : forced === 'typesafe' ? (apiKey ? 'typesafe' : 'builtin') : apiKey ? 'typesafe' : 'builtin'
   const locale: Locale = text('locale', 'ko') === 'en' ? 'en' : 'ko'
   const routeMainEffort = flag('routeMainEffort', true)
-  const routeMainModel = flag('routeMainModel', false)
+  const routeMainModel = flag('routeMainModel', DEFAULT_POLICY.main.routeModel)
+  const effortOption = (key: string, fallback: Effort): Effort => {
+    const v = text(key, '')
+    return v === 'low' || v === 'medium' || v === 'high' || v === 'xhigh' ? v : fallback
+  }
 
   const policy: Policy = {
     ...DEFAULT_POLICY,
@@ -197,7 +223,27 @@ function readConfig(options: Record<string, unknown>): Config {
       ...DEFAULT_POLICY.thresholds,
       minKindConfidence: number('minKindConfidence', DEFAULT_POLICY.thresholds.minKindConfidence),
     },
-    main: { ...DEFAULT_POLICY.main, routeEffort: routeMainEffort, routeModel: routeMainModel },
+    main: {
+      ...DEFAULT_POLICY.main,
+      routeEffort: routeMainEffort,
+      routeModel: routeMainModel,
+      delegateEffort: effortOption('delegateEffort', DEFAULT_POLICY.main.delegateEffort),
+      // D-013 option: with routeMainModel on, only switch below the main's tier and never on a deep turn
+      modelSwitchGuard: flag('routeMainModelGuard', DEFAULT_POLICY.main.modelSwitchGuard ?? false),
+      // D-015 option (§5 10b): an undecided turn keeps the previous turn's lower model (depth under stickyMaxDepth, never below the floor tier)
+      stickyModel: flag('stickyMainModel', DEFAULT_POLICY.main.stickyModel ?? false),
+      stickyMaxDepth: number('stickyMaxDepth', DEFAULT_POLICY.main.stickyMaxDepth ?? 1.0),
+    },
+    // D-011 options, all off by default: see docs/DECISIONS.md
+    handback: { ...DEFAULT_POLICY.handback, relayVerbatim: flag('relayHandback', DEFAULT_POLICY.handback.relayVerbatim ?? false) },
+    modifiers: {
+      ...DEFAULT_POLICY.modifiers,
+      delegate: { baseRequiresHeavy: flag('delegateHeavyOnly', DEFAULT_POLICY.modifiers.delegate?.baseRequiresHeavy ?? false) },
+    },
+    approval: {
+      maxChars: DEFAULT_POLICY.approval?.maxChars ?? 30,
+      sendOffer: flag('approvalContext', DEFAULT_POLICY.approval?.sendOffer ?? false),
+    },
   }
 
   const intents = INTENTS[locale]
@@ -208,6 +254,7 @@ function readConfig(options: Record<string, unknown>): Config {
     url: endpoint(text('typesafeBaseUrl', DEFAULT_BASE_URL)),
     jevModel: text('typesafeModel', DEFAULT_MODEL),
     timeoutMs: number('timeoutMs', 1200),
+    classifySamples: Math.min(5, Math.max(1, Math.floor(number('classifySamples', 3)))),
     locale,
     intents,
     specHash: fnv1a(JSON.stringify(intents.questions)),
@@ -306,6 +353,7 @@ async function classify(
   state: State,
   request: string,
   recent: readonly string[],
+  offer: string | null = null,
 ): Promise<Answers | null> {
   await resolveBackend($, config, state)
   if (state.breaker.open) return null
@@ -322,20 +370,31 @@ async function classify(
   }
   if (config.provider === 'typesafe') {
     try {
-      const response = await Promise.race([
-        $.http.fetch(config.url, {
-          method: 'POST',
-          headers: requestHeaders(config.apiKey),
-          body: requestBody(config.intents, config.jevModel, request, recent),
-        }),
+      const body = requestBody(config.intents, config.jevModel, request, recent, offer)
+      // §3.1 self-consistency: `classifySamples` calls in parallel, the answers
+      // averaged. A sample that errors is dropped; only a turn with no answer at
+      // all counts against the breaker. One shared timeout covers them all.
+      const sample = async (): Promise<Answers> => {
+        const response = await $.http.fetch(config.url, { method: 'POST', headers: requestHeaders(config.apiKey), body })
+        if (!response.ok) throw new Error(`jev responded ${response.status}`)
+        const answers = parseAnswers(response.text)
+        if (!answers) throw new Error('jev answered in an unexpected shape')
+        return answers
+      }
+      const settled = await Promise.race([
+        Promise.allSettled(Array.from({ length: config.classifySamples }, sample)),
         $.clock.sleep(config.timeoutMs),
       ])
-      if (!response) return fail(`classification passed ${config.timeoutMs}ms`)
-      if (!response.ok) return fail(`jev responded ${response.status}`)
-      const answers = parseAnswers(response.text)
-      if (!answers) return fail('jev answered in an unexpected shape')
+      if (!settled) return fail(`classification passed ${config.timeoutMs}ms`)
+      const answers = settled.filter((r): r is PromiseFulfilledResult<Answers> => r.status === 'fulfilled').map((r) => r.value)
+      if (answers.length === 0) {
+        const first = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected')
+        const reason = first?.reason
+        return fail(reason instanceof Error ? reason.message : String(reason ?? 'jev gave no answer'))
+      }
       state.breaker.succeeded()
-      return answers
+      state.lastSamples = answers.length
+      return averageAnswers(answers)
     } catch (error) {
       return fail(`classification failed: ${String(error)}`)
     }
@@ -358,6 +417,42 @@ async function readRecent($: EngineInterface, config: Config): Promise<string[]>
     return Array.isArray(rows) ? recentFrom(rows, config.contextWindow, CONTEXT_CHARS) : []
   } catch {
     return []
+  }
+}
+
+/**
+ * What a short approval refers to (D-011): the question the assistant asked
+ * through the desktop wrap-up (recorded at tool.call), else the tail of its
+ * last message. Measured on 6 labeled approvals: with the explicit question
+ * Jev decided 5 of 6 (0 before); with the message tail alone only 2.
+ */
+/** The previous turn's main model for §5 10b: this process's memory first, else the value kept with the conversation. */
+async function readPrevMainModel($: EngineInterface, state: State): Promise<string | null> {
+  if (state.prevMainModel) return state.prevMainModel
+  try {
+    const { value } = await $.state.get(PREV_MAIN_MODEL)
+    return value?.model ?? null
+  } catch {
+    return null
+  }
+}
+/** Remember the model this turn runs on, for the next turn's §5 10b — in memory and with the conversation. */
+async function notePrevMainModel($: EngineInterface, state: State, model: string | null, keep: boolean): Promise<void> {
+  state.prevMainModel = model
+  if (!keep || !model) return
+  try {
+    await $.state.set(PREV_MAIN_MODEL, { model }, { lasts: 'transcript' })
+  } catch {
+    // a state write that fails never touches routing
+  }
+}
+async function readOffer($: EngineInterface, state: State): Promise<string | null> {
+  if (state.lastOffer) return state.lastOffer
+  try {
+    const rows = await $.session.messages()
+    return Array.isArray(rows) ? lastAssistantTail(rows, OFFER_CHARS) : null
+  } catch {
+    return null
   }
 }
 
@@ -451,9 +546,9 @@ function statusText(config: Config, state: State, enabled: boolean): string {
   const last = state.recentDecisions[state.recentDecisions.length - 1]
   return [
     `JAO ${PLUGIN_VERSION} (spec ${SPEC_VERSION}) · ${enabled ? 'on' : 'off'} · mode ${config.mode} · locale ${config.locale} · question set ${config.specHash}`,
-    `backend: ${config.provider === 'typesafe' ? `typesafe ${config.url} (${config.jevModel})` : 'built-in classifier (advisory only)'}${state.breaker.open ? ' · BREAKER OPEN (passthrough; /jao on resets)' : ''}`,
+    `backend: ${config.provider === 'typesafe' ? `typesafe ${config.url} (${config.jevModel}${config.classifySamples > 1 ? ` × ${config.classifySamples} samples` : ''})` : 'built-in classifier (advisory only)'}${state.breaker.open ? ' · BREAKER OPEN (passthrough; /jao on resets)' : ''}`,
     `tiers: fast=${p.tiers.fast} balanced=${p.tiers.balanced} deep=${p.tiers.deep} apex=${p.tiers.apex}${p.apexEnabled ? '' : ' (off)'}`,
-    `switches: mainEffort=${config.routeMainEffort} mainModel=${config.routeMainModel} subagents=${config.routeSubagents} enforceRoster=${config.enforceRoster} hints=${config.injectHints} contextWindow=${config.contextWindow} maxSubagentRoutesPerTurn=${config.maxSubagentRoutesPerTurn}`,
+    `switches: mainEffort=${config.routeMainEffort} mainModel=${config.routeMainModel} modelGuard=${config.policy.main.modelSwitchGuard === true} sticky=${config.policy.main.stickyModel === true} subagents=${config.routeSubagents} enforceRoster=${config.enforceRoster} hints=${config.injectHints} relay=${config.policy.handback.relayVerbatim === true} heavyOnly=${config.policy.modifiers.delegate?.baseRequiresHeavy === true} approval=${config.policy.approval?.sendOffer === true} delegateEffort=${config.policy.main.delegateEffort} contextWindow=${config.contextWindow} maxSubagentRoutesPerTurn=${config.maxSubagentRoutesPerTurn}`,
     `ledger: ${config.recordStats ? (state.ledgerFile || '(resolved on first write)') : 'off (recordStats)'}`,
     last ? `last: ${last.plain}` : 'last: none yet',
   ].join('\n')
@@ -488,7 +583,7 @@ export const register: Register = (on, options) => {
   const pending = pendingDecisions()
   const state: State = {
     enabled: null,
-    envChecked: false,
+    envChecked: false, lastSamples: 1,
     announced: false,
     turnDecision: null,
     appliedTurnId: undefined,
@@ -499,6 +594,10 @@ export const register: Register = (on, options) => {
     subagentCache: new Map(),
     breaker: breaker(config.breakerLimit),
     ledgerFile: '',
+    mainModel: null,
+    prevMainModel: null,
+    lastAnswers: null,
+    lastOffer: null,
   }
   const active = config.mode === 'active'
 
@@ -557,20 +656,27 @@ export const register: Register = (on, options) => {
     // request; an empty text has nothing to classify. None of them is routed,
     // and the null put keeps an earlier prompt's decision from reaching them.
     if (e.command || e.isMeta || !e.text.trim() || bareCommand(e.text)) {
+      state.lastAnswers = null
       pending.put(null)
       return next(e)
     }
 
     const startedAt = await $.clock.now()
     const recent = await readRecent($, config)
-    const answers = await classify($, config, state, e.text, recent)
-    const decision = answers ? decide(answers, config.policy) : null
+    // D-011: a short approval ("네, 시작") is about what the assistant proposed; send that proposal along.
+    const offer =
+      config.policy.approval?.sendOffer && isApproval(e.text, config.intents.approval_cues ?? [], config.policy.approval.maxChars)
+        ? await readOffer($, state)
+        : null
+    const answers = await classify($, config, state, e.text, recent, offer)
+    const decision = answers ? decide(answers, config.policy, { mainModel: state.mainModel }) : null
     const ms = (await $.clock.now()) - startedAt
 
     // In shadow mode the decision is recorded and logged but never applied:
     // the turn runs as the engine built it.
+    state.lastAnswers = active ? answers : null
     pending.put(active ? decision : null)
-    const technical = `${describeDecision(decision, ms)}${active ? '' : ' · shadow'}`
+    const technical = `${describeDecision(decision, ms)}${active ? '' : ' · shadow'}${offer !== null ? ' · offer' : ''}`
     const plain = plainDecision(decision, ms, { locale: config.locale, shadow: !active, provider: config.provider })
     const numbers = decision ? summaryLine(decision) : describeDecision(null, null)
     remember(state, { plain, numbers })
@@ -592,7 +698,8 @@ export const register: Register = (on, options) => {
     if (config.recordStats) {
       await appendLedger($, config, state, ledgerRow({
         now: startedAt, mode: config.mode, provider: config.provider, specHash: config.specHash,
-        policyVersion: config.policy.version, prompt: e.text, recent: recent.length, classifyMs: ms, decision, hinted: hint !== null,
+        policyVersion: config.policy.version, prompt: e.text, recent: recent.length, classifyMs: ms, decision, hinted: hint !== null, offer: offer !== null,
+        answers, samples: answers ? state.lastSamples : undefined,
       }))
     }
     if (!decision) return next(e)
@@ -602,6 +709,7 @@ export const register: Register = (on, options) => {
   // --- the main loop's effort for the turn ---------------------------------
   on('turn.step', async function* ($, e, next) {
     if (e.agentId) return yield* next(e)
+    if (e.model) state.mainModel = e.model
 
     // Every request after the first reuses what the turn settled on, so the
     // effort does not change under the turn's own tool loop.
@@ -610,6 +718,7 @@ export const register: Register = (on, options) => {
     }
 
     const decision = pending.take()
+    if (state.appliedTurnId !== e.turnId) state.lastOffer = null
     state.appliedTurnId = e.turnId
     state.applied = null
     state.turnDecision = decision
@@ -619,15 +728,34 @@ export const register: Register = (on, options) => {
       if (oldest === undefined) break
       state.agentNotes.delete(oldest)
     }
-    if (!decision) return yield* next(e)
+    const sticky = config.policy.main.routeModel && config.policy.main.stickyModel === true
+    if (!decision) {
+      // §5 10b (D-015): an undecided turn right after a switch-down keeps the lower model
+      // instead of returning to the main's and rewriting its whole cache.
+      const prev = sticky ? await readPrevMainModel($, state) : null
+      const keep = stickyMainModel(state.lastAnswers, { mainModel: e.model, prevMainModel: prev }, config.policy)
+      state.lastAnswers = null
+      if (!keep) {
+        await notePrevMainModel($, state, e.model ?? null, sticky)
+        return yield* next(e)
+      }
+      state.applied = { model: keep }
+      await notePrevMainModel($, state, keep, sticky)
+      if (config.logDecisions) {
+        say($, config, mainLoopText({ model: keep }, config.locale), `main loop → model ${keep} (undecided turn keeps the previous turn's model, §5 10b)`)
+      }
+      return yield* next({ ...e, model: keep })
+    }
+    state.lastAnswers = null
 
     const change: { model?: string; effort?: Effort } = {}
     const effort = mainEffortFor(decision, { mainEffort: e.effort }, config.policy)
     if (effort) change.effort = effort
-    if (config.routeMainModel && !decision.advisory && decision.placement === 'inline' && decision.model !== e.model) {
-      change.model = decision.model
-    }
+    // §5 10a: the main model for this turn (routeMainModel; the D-013 guard keeps hard turns on the user's model)
+    const model = mainModelFor(decision, { mainModel: e.model, mainEffort: e.effort }, config.policy)
+    if (model) change.model = model
     state.applied = Object.keys(change).length > 0 ? change : null
+    await notePrevMainModel($, state, change.model ?? e.model ?? null, sticky)
     if (config.logDecisions) {
       $.ui.status(config.logStyle === 'technical' ? describeStatus(decision, effort) : plainStatus(decision, effort, config.locale))
     }
@@ -638,6 +766,18 @@ export const register: Register = (on, options) => {
       say($, config, mainLoopText(change, config.locale), `main loop → ${what} (${decision.kind}, ${decision.placement})`)
     }
     return yield* next(state.applied ? { ...e, ...state.applied } : e)
+  })
+
+  // --- the desktop wrap-up question: what the user's next short approval will refer to (D-011)
+  on('tool.call', { tool: WRAP_UP_TOOL }, async (_$, e, next) => {
+    const ev = e as unknown as { ask?: unknown; actions?: unknown; input?: { ask?: unknown; actions?: unknown } }
+    const ask = typeof ev.ask === 'string' ? ev.ask : typeof ev.input?.ask === 'string' ? ev.input.ask : ''
+    if (ask.trim()) {
+      const actions = (Array.isArray(ev.actions) ? ev.actions : Array.isArray(ev.input?.actions) ? ev.input.actions : []) as { label?: unknown }[]
+      const labels = actions.map((a) => (typeof a?.label === 'string' ? a.label : '')).filter(Boolean)
+      state.lastOffer = `${ask.trim()}${labels.length ? ` (${labels.join(' / ')})` : ''}`.slice(0, OFFER_CHARS)
+    }
+    return next(e)
   })
 
   // --- subagents: the decision for roster roles, a fresh classification otherwise

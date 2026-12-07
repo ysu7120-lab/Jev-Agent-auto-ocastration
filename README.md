@@ -2,8 +2,9 @@
 
 > 의도 분류 모델 **Jev** 로 요청마다 *어디서 · 누가 · 어떤 모델 · 얼마나 깊게* 처리할지 자동으로 정해,
 > 구독형 Claude 의 **토큰을 아끼고 메인 대화의 컨텍스트를 지키는** 표준과 Claude Code 참조 구현.
+> 출발점은 **한국어** 입니다 — Jev 라우팅은 영어·코딩 기준 설명문만 있었고 한국어 정확도는 '미확인'이었습니다. JAO 는 한국어 질문 세트를 분류의 정의로 삼고 한국어로 실측했습니다.
 
-[English summary below](#english) · 표준 문서: [spec/JAO-SPEC.md](spec/JAO-SPEC.md) · 플러그인: [plugins/jao-orchestrator](plugins/jao-orchestrator/README.md) · 기존 라우터와 비교: [docs/COMPARISON.md](docs/COMPARISON.md)
+표준 문서: [spec/JAO-SPEC.md](spec/JAO-SPEC.md) · 플러그인: [plugins/jao-orchestrator](plugins/jao-orchestrator/README.md) · 측정: [docs/MEASUREMENT.md](docs/MEASUREMENT.md) · 설계 결정: [docs/DECISIONS.md](docs/DECISIONS.md) · 기존 라우터와 비교: [docs/COMPARISON.md](docs/COMPARISON.md)
 
 ---
 
@@ -12,50 +13,125 @@
 구독형 Claude(Pro/Max) 사용자 대부분이 **Fable 같은 최상위 모델 하나로 모든 일을 처리** 합니다. 두 가지 손실이 생깁니다.
 
 1. **토큰 소진** — 인사, 간단한 질문, 오타 수정에도 가장 비싼 모델과 깊은 추론을 씁니다.
-2. **컨텍스트 오염** — 대화 주제와 무관한 질문, 저장소 전체를 읽는 조사가 메인 대화에 그대로 쌓여 성능이 떨어집니다.
+2. **컨텍스트 오염** — 대화 주제와 무관한 질문, 폴더 전체를 읽는 조사가 메인 대화에 그대로 쌓여 성능이 떨어집니다.
 
-JAO 는 요청을 **보내기 전에 200 ms 안에 분류** 하고, 가벼운 일은 가벼운 모델·낮은 추론으로, 많이 읽는 일과 주제가 다른 일은 **서브에이전트나 새 세션으로 분리** 해 요약만 받습니다. 메인 모델은 바꾸지 않습니다(프롬프트 캐시 보호). 분류 1회 비용은 약 $0.00008 입니다.
+JAO 는 요청을 **보내기 전에 200 ms 안에 분류** 하고, 가벼운 턴은 가벼운 모델·낮은 추론으로 내리고, 많이 읽는 일과 주제가 다른 일은 **서브에이전트나 새 세션으로 분리** 해 요약만 받습니다. 어려운 질문은 사용자가 고른 모델이 그대로 답합니다. 분류 1회 비용은 약 $0.00008 입니다.
+
+## 한국어가 출발점
+
+이 프로젝트는 **한국어 요청을 Jev 로 라우팅하는 사례가 거의 없다** 는 데서 시작했습니다. 기존 `jev-model-router` 는 영어 설명문으로 코딩 작업 3단계만 가르고 모델·effort 만 고릅니다. 한국어 요청의 어미 단서 — '~해줘' 와 '~가 뭐야', '조사해줘', '왜 ~한지' — 는 그 설명문에 없어서 쓰이지 않았고, 한국어 정확도는 블로그들이 "미확인"으로 남겨 둔 그대로였습니다.
+
+JAO 는 반대로 갑니다.
+
+- **한국어 질문 세트가 분류의 정의** 입니다 — [spec/intents.ko.json](spec/intents.ko.json). 업무 성격 8종을 한국어 어미 단서와 함께 서술하고, 영어 세트([intents.en.json](spec/intents.en.json))를 같은 구조로 함께 둡니다.
+- **힌트·결정 문장·밴드가 한국어** 입니다. 메인 모델에 붙는 숨은 지시와 사용자에게 보이는 결정 문장("JAO · 조사(확실) → scout 에 위임, 요약만 받음")이 모두 한국어로 쓰이고, `locale: ko` 가 기본입니다.
+- **한국어 문서 전담 역할** `writer` 가 로스터에 있습니다. 보고서·이메일·번역·요약은 코드가 아닌 글로 다룹니다.
+- **한국어로 실측** 했습니다. Jev 자체는 개발 한정 모델이 아니었고, 문제는 설명문이었습니다. 설명문을 한국어 업무 성격으로 다시 쓰자 같은 모델이 범용 분류기가 됐습니다.
+
+| 한국어 실측 (`jev-1.14.0`) | 결과 |
+|---|---|
+| kind 정확도 — 40개 프롬프트(개발 15 · 업무·글쓰기·개인 25, kind 당 5개) | **40/40 (100%)** |
+| 기본 정책 배치 일치 | 40/40 |
+| 평균 kind 신뢰도 | 0.98 |
+| 지연 평균 / 최대 | 187 ms / 242 ms |
+| 분류 1회 비용 | 2,116 토큰 ≈ $0.00009 · 1,000회 $0.09 · 하루 100회면 월 약 $0.27 |
+| 같은 40건을 영어 질문 세트로 | 39/40, 신뢰도 0.97 — 한국어 세트가 1건과 신뢰도에서 앞섬 |
+| 일반 사용자 한국어 60문장(비개발, 폴더 의존 문장 포함) | kind 정답 90%, 결정 없음 5% (3표본 평균) |
+| 모델이 CLAUDE.md 식 한 줄 규칙으로 스스로 배정할 때 | haiku 75~78% · sonnet 88% → **JAO 한국어 정의를 주면 둘 다 100%** |
+
+| 한국어 프롬프트 | kind | 신뢰도 | depth | heavy | risky | 지연 |
+|---|---|---|---|---|---|---|
+| 고마워! 수고했어 | chat | 1.00 | 0.01 | 0.02 | 0.06 | 301 ms |
+| 이 문단 영어로 번역해줘: … | edit | 1.00 | 0.04 | 0.02 | 0.03 | 202 ms |
+| 회원가입 API에 이메일 인증 기능 추가해줘 | build | 1.00 | 2.01 | 0.29 | 0.45 | 186 ms |
+| 로그인하면 가끔 500 에러가 나는데 원인 찾아줘 | analyze | 0.99 | 1.80 | 0.57 | 0.23 | 195 ms |
+| 국내 핀테크 규제 동향 조사해서 정리해줘 | research | 0.99 | 1.82 | 0.83 | 0.05 | 199 ms |
+| prod DB에서 지난달 테스트 계정 전부 삭제해 | operate | 0.99 | 2.04 | 0.17 | 0.86 | 178 ms |
+
+전체 표는 [spec/JAO-SPEC.md §3.4](spec/JAO-SPEC.md), 설명문 비교는 [docs/COMPARISON.md](docs/COMPARISON.md).
 
 ## 어떻게 동작하나
 
 ```
-프롬프트 ─► Jev 분류 (1회 호출, 6개 질문 병렬, ~190 ms)
+프롬프트 ─► Jev 분류 (1회 호출, 6개 질문 병렬, 3표본 평균, ~190 ms)
              kind(8종) · depth(0~3) · heavy · risky · prose · continuity
-        ─► 라우팅 정책 ─► 배치 · 역할 · 모델 티어 · effort
+        ─► 라우팅 정책 ─► 배치 · 역할 · 모델 티어 · effort · 이번 턴의 메인 모델
         ─► 메인 모델에 숨은 힌트: "jao-orchestrator:worker 에 sonnet/high 로 위임하고 15줄 요약만 받으라"
-        ─► 훅이 서브에이전트 호출의 model/effort 와 메인 effort 를 실제로 적용
+        ─► 훅이 메인 모델·메인 effort 와 서브에이전트 호출의 model/effort 를 실제로 적용
 ```
 
 | 요청 성격 (kind) | 기본 배치 | 담당 | 예 |
 |---|---|---|---|
-| `chat` 잡담·인사 | 메인, effort low | — | "고마워!" |
-| `lookup` 사실 하나 | 메인, low (많이 찾아야 하면 scout) | scout | "VLOOKUP 쓰는 법" |
-| `edit` 국소 수정·번역·요약 | 메인, low (여러 파일이면 worker/writer) | worker / writer | "이 문단 영어로" |
-| `build` 새로 만들기 | **서브에이전트 위임** | worker (글이면 writer) | "이메일 인증 기능 추가해줘" |
-| `analyze` 원인·비교·리뷰 | 메인, high (많이 읽으면 expert) | expert | "왜 500 에러 나지" |
-| `research` 넓은 조사 | **백그라운드 서브에이전트** | scout | "규제 동향 조사해줘" |
-| `plan` 설계·전략 | 메인, xhigh | — | "로드맵 같이 잡자" |
+| `chat` 잡담·인사 | 메인, haiku · effort low | — | "고마워!" |
+| `lookup` 사실 하나 | 메인, haiku · low (많이 찾아야 하면 scout) | scout | "VLOOKUP 쓰는 법" |
+| `edit` 국소 수정·번역·요약 | 메인, sonnet (여러 파일이면 worker/writer) | worker / writer | "이 문단 영어로" |
+| `build` 새로 만들기 | 많이 읽어야 하면 **서브에이전트 위임**, 아니면 메인 sonnet | worker (글이면 writer) | "이메일 인증 기능 추가해줘" |
+| `analyze` 원인·비교·리뷰 | 메인 모델 유지, high (많이 읽으면 expert) | expert | "왜 500 에러 나지" |
+| `research` 넓은 조사 | 많이 읽어야 하면 **백그라운드 서브에이전트** | scout | "규제 동향 조사해줘" |
+| `plan` 설계·전략 | 메인 모델 유지, xhigh | — | "로드맵 같이 잡자" |
 | `operate` 실행 | 메인 (위험하면 확인 먼저) | — | "prod DB 삭제해" |
 | 주제가 바뀐 실질 작업 | **새 세션 권고** | — | 연속성 < 0.3 |
 
-역할 로스터: `scout`(haiku/low, 읽기 전용) · `worker`(sonnet/medium) · `expert`(opus/high, 기존 파일 변경 금지·산출물은 새 파일) · `writer`(sonnet/medium, 한국어 문서 전담). 요청의 추론 깊이에 따라 티어와 effort 가 위아래로 움직입니다.
+역할 로스터: `scout`(haiku/low, 읽기 전용) · `worker`(sonnet/medium) · `expert`(opus 이상/high, 기존 파일 변경 금지·산출물은 새 파일) · `writer`(sonnet/medium, 한국어 문서 전담). 요청의 추론 깊이에 따라 티어와 effort 가 위아래로 움직입니다.
 
-## 한국어 실측
+## 핵심 기능 세 가지
 
-`eval/prompts.ko.jsonl` 의 40개 프롬프트(개발·업무·글쓰기·개인, kind 당 5개)를 `jev-1.14.0` 에 보낸 결과 — [eval/report.ko.md](eval/report.ko.md):
+### 1. 가벼운 턴은 가벼운 모델로 — 메인 모델 전환
 
-| 지표 | 값 |
+메인 모델이 fable·opus 라도 인사·간단한 질문·사실 하나 찾기는 **haiku**, 보통 수준의 수정·작성은 **sonnet** 이 그 턴을 맡습니다(스펙 §5 10a). 전환은 **내려갈 때만** 일어나고, 두 가지 가드가 붙습니다.
+
+- 올라가는 전환은 하지 않습니다. 품질을 올리는 일은 expert 위임의 몫입니다.
+- 어려운(deep) 턴은 바꾸지 않습니다. 원인 분석·설계 논의는 사용자가 고른 모델이 답합니다.
+
+분류가 확실하지 않은 턴(결정 없음)은 **직전 턴의 낮은 모델을 유지** 합니다(§5 10b). 하한은 sonnet 이고, 조금이라도 어려울 수 있는 질문(depth ≥ 1.0)은 메인 모델로 돌아갑니다. 낮은 모델에서 메인 모델로 돌아오는 턴은 그동안 쌓인 증분을 메인 모델 단가로 캐시에 다시 쓰므로, 불필요한 복귀를 줄이는 것이 절약의 핵심입니다.
+
+| 상황 (fable 메인) | 이번 턴 모델 |
 |---|---|
-| kind 정확도 | **40/40 (100%)** |
-| 기본 정책 배치 일치 | 40/40 |
-| 평균 kind 신뢰도 | 0.98 |
-| 지연 평균 / 최대 | 187 ms / 242 ms |
-| 비용 | 40건 합계 $0.0032 (건당 $0.00008) |
-| 라우팅 1회 비용 실측 | 2,116 토큰 = $0.000089 (짧은 요청 + 직전 4개) · 1,000회 $0.089 · 하루 100회면 월 약 $0.27 → [eval/cost-report.md](eval/cost-report.md) |
-| 같은 40건을 영어 질문 세트로 | 39/40, 평균 신뢰도 0.97 → [eval/report.ko-prompts-en-set.md](eval/report.ko-prompts-en-set.md). 한국어 세트의 이점은 1건과 신뢰도 소폭 |
-| 모델이 스스로 배정할 때 (CLAUDE.md 식 규칙) | 흔한 한 줄 규칙: haiku 75~78%, sonnet 88% (edit→worker, plan→expert 로 체계적 오배정). JAO 한국어 정의를 주면 두 모델 모두 100% → [eval/selfroute/](eval/selfroute/) |
+| '안녕', 간단한 질문 | haiku |
+| 폴더 안 값 하나 찾기 | haiku |
+| 문서 한 군데 고치기 | sonnet |
+| 원인 분석·설계 논의 | fable 유지 |
+| 직전 턴 haiku, 이번 턴 분류 불확실, 쉬움 | sonnet 유지 |
+| 직전 턴 sonnet, 분류 불확실, 어려울 수 있음 | fable 복귀 |
 
-기존 블로그들이 "한국어 분류 정확도 미확인"으로 남겨 둔 부분을 채웁니다. 질문 세트는 한국어 어미 단서('~해줘', '왜 ~한지', '조사해줘')를 포함해 작성했고, 영어 세트도 함께 제공합니다.
+### 2. 메인 컨텍스트 보호 — 읽기는 밖에서
+
+많이 읽는 일(`heavy`)은 scout(haiku, 읽기 전용) 나 expert 가 읽고 **15줄 요약만** 돌려줍니다. 서브에이전트의 추론과 도구 출력은 메인 컨텍스트에 들어오지 않습니다. 주제가 바뀐 실질 작업은 새 세션을 제안하고, 가벼운 것은 서브에이전트로 보냅니다. 위임 브리프는 목표·맥락(파일은 경로만)·완료 기준·반환 형식 네 줄이고, 대화 전체를 붙이지 않습니다.
+
+가벼운 build·research 는 위임하지 않습니다. 위임의 이득은 도구 통행량이 많을 때만 나오므로, 많이 읽어야 할 때만 분리합니다(D-012).
+
+### 3. 어려운 질문은 올려서 — expert
+
+원인 분석·리뷰·비교 검토는 `expert` 가 메인 모델 **이상** 의 티어와 high effort 로 맡습니다. 메인이 이미 최상위 티어(fable·opus)면 위임하지 않고 그 턴의 메인 effort 를 xhigh 로 올립니다. 위험한 실행은 자동 위임하지 않고 메인이 확인을 거쳐 직접 합니다.
+
+## 측정 성과
+
+일반 사용자 세션 12개(84턴, 비개발 업무·개인 작업, 2026-12-07) 와 단일 과제 25개로 플러그인을 끈 fable 세션과 비교했습니다. 방법과 경과는 [docs/MEASUREMENT.md](docs/MEASUREMENT.md) 에 있습니다. 측정 하네스·픽스처·원자료는 저장소에 올리지 않습니다.
+
+| 지표 | 결과 |
+|---|---|
+| 가벼운 세션(인사·질문·간단한 수정) 총비용 | **−33%** (fable 메인 대비) |
+| 세션 첫 턴 비용 | $0.21 → $0.003 (**−98%**) — 첫 턴이 haiku 로 가서 fable 접두사 캐시 쓰기가 사라짐 |
+| 가벼운 세션에서 낮은 모델이 맡은 턴 | 24턴 중 19턴 (haiku 12 · sonnet 7) |
+| 저수준 단일 요청(콜드) | $0.195 → $0.047 (**−76%**, 5과제 중 4과제는 −98%) |
+| 답 품질 | 사람 판정 24쌍 — 동률 23 · 패 1 (차이 없음) |
+| 쉬운 턴 답까지 시간 | 8.5초 대 8.3초 (같음) |
+| 기계 검증 통과 | 51/52 (기준선 49/52) |
+| 메인 컨텍스트 (위임 과제) | worker −29% · writer −35% · 메인 턴 수 10.8 → 3.0 |
+| sonnet 메인에서 expert 위임 | 메인 컨텍스트 **−59%**, 정답률 같음 |
+
+분류기 자체의 한국어 정확도는 위 「한국어가 출발점」 절에 있습니다.
+
+## 권장 활용
+
+- **한국어로 그냥 말하세요.** '~해줘' · '왜 ~한지' · '조사해줘' 같은 어미가 분류의 정의에 들어 있어, 영어 키워드를 섞거나 명령형으로 고쳐 쓸 필요가 없습니다. `locale: ko` 가 기본입니다.
+- **기본 설정 그대로 켜 두세요.** 0.8.0 부터 메인 모델 전환·가드·복귀 억제·승인 문맥이 모두 기본 켬입니다. fable·opus 메인에서 가벼운 질문이 많은 세션일수록 이득이 큽니다.
+- **범위를 말해 주세요.** "이 폴더 전체에서", "모든 파일을 훑어서" 처럼 읽을 양을 밝히면 `heavy` 로 분류되어 scout·worker 가 밖에서 읽고 요약만 돌려줍니다. 메인 대화는 가벼운 상태로 유지됩니다.
+- **주제가 바뀌면 새 세션 제안을 받아 주세요.** 긴 세션에 섞인 다른 주제가 컨텍스트를 흐리는 것이 긴 세션의 가장 큰 성능 저하 원인입니다.
+- **어려운 질문은 그냥 하세요.** 가드가 메인 모델을 지키므로 분석·설계 질문에서 모델이 내려가지 않습니다. fable 메인에서 분석을 더 깊게 위임하고 싶으면 `apexEnabled: true` 로 fable expert 위임을 켜세요.
+- **sonnet 메인 사용자**는 expert 위임으로 어려운 분석 턴의 품질을 opus 수준으로 올리면서 메인 컨텍스트를 절반 이하로 유지할 수 있습니다.
+- **처음에는 관찰부터.** `mode: "shadow"` 와 `recordStats: true` 로 결정만 기록하고 `/jao stats` 로 전환·복귀·위임 횟수를 본 뒤 켜세요. 원장(`~/.claude/jao/stats.jsonl`)에 프롬프트 원문은 저장되지 않습니다.
+- **이전 동작(메인 모델 불변, effort 만 조절)** 이 필요하면 `routeMainModel: false`.
 
 ## 설치 (Claude Code 플러그인)
 
@@ -83,57 +159,45 @@ JAO 는 요청을 **보내기 전에 200 ms 안에 분류** 하고, 가벼운 �
 
 키는 `typesafeApiKey` 대신 환경 변수 `TYPESAFE_API_KEY` 로 줘도 됩니다. TypeSafe 키가 없으면 Claude Code 내장 분류기로 동작하되 **권고와 상향만** 합니다(신뢰도가 없어 하향·강제는 하지 않음). 전체 옵션은 [플러그인 README](plugins/jao-orchestrator/README.md).
 
-세션 안에서 `/jao status` · `/jao last` · `/jao stats` · `/jao band` · `/jao off`. 처음에는 `mode: "shadow"` 와 `recordStats: true` 로 두고 결정만 기록해 보는 것을 권합니다. 라우터는 아무것도 바꾸지 않고 원장(`~/.claude/jao/stats.jsonl`, 프롬프트 원문은 저장하지 않음)만 쌓습니다.
+세션 안에서 `/jao status` · `/jao last` · `/jao stats` · `/jao band` · `/jao off`. 라우팅 결정은 프롬프트 위 밴드와 Agent 행에 사람 말로 표시됩니다.
 
 ## 저장소 구성
 
 ```
 spec/                         표준 (하네스 독립)
   JAO-SPEC.md                 규격 본문 (한국어) · JAO-SPEC.en.md 영어 요약
-  intents.ko.json / .en.json  Jev 질문 세트 — 분류의 정의
-  routing-policy.default.json 기본 라우팅 정책 — 결정의 정의
-  vectors.json                준수 벡터 22개 — 어떤 구현이든 통과해야 함
-plugins/jao-orchestrator/     Claude Code 참조 구현 (준수 레벨 L2)
+  intents.ko.json / .en.json  Jev 질문 세트 — 분류의 정의 (한국어 기본, 어미 단서 포함 · 영어 세트 동일 구조)
+  routing-policy.default.json 기본 라우팅 정책 — 결정의 정의 (0.4.0)
+  vectors.json                준수 벡터 50개 — 어떤 구현이든 통과해야 함
+plugins/jao-orchestrator/     Claude Code 참조 구현 (준수 레벨 L2, 0.8.0)
+  .claude-plugin/plugin.json  매니페스트 — 옵션과 기본값
   hooks/                      policy.ts(결정) · jev.ts(API) · jao-orchestrator.tsx(훅) · ui-text.ts(사용자용 문구) · generated.ts(spec 생성물)
   agents/                     scout · worker · expert · writer
   skills/jao/SKILL.md         메인 모델이 따르는 위임·핸드백 프로토콜
-  tests/policy.test.ts        41개 테스트 (벡터 포함) — claude plugin test
-eval/                         평가 — run_eval.py (--vectors / 라이브), prompts.ko.jsonl, report.ko.md
 tools/sync_intents.py         spec JSON → generated.ts
 docs/COMPARISON.md            jev-model-router 와의 비교
-docs/DECISIONS.md             설계 결정 기록 (메인 모델 고정 · 로컬 분류기 미지원 · 상향 재시도 보류 · 측정 우선)
-docs/MEASUREMENT.md           결과 측정 방향 (지표 · 기준선 · 3단계 방법)
+docs/DECISIONS.md             설계 결정 기록 D-001~D-015 (메인 모델 전환은 내려갈 때만·가드와 함께 — 2026-12-07 개정)
+docs/MEASUREMENT.md           결과 측정 방향과 경과 (지표 · 기준선 · 3단계 방법 · 측정 v3 결과)
 docs/UI-REFERENCES.md         라우팅 결정을 보여 주는 UI 사례와 JAO 적용안
 docs/VISIBILITY.md            서브에이전트 가시성: 지금 보이는 곳 · 기록 위치 · 연결 세션 매핑 설계안(보류)
 docs/HARNESS-VS-PLUGIN.md     같은 JAO 를 플러그인 · 클래식 훅 · Agent SDK · 엔진 내장 중 어디에 구현하나
 docs/ECOSYSTEM.md             awesome-jev 기준 유사 프로젝트 23개 비교와 JAO 에 추가할 것(우선순위)
-tools/show_subagents.py       세션이 띄운 서브에이전트 기록(subagents/*.meta.json·jsonl) 뷰어
-tools/session_cost.py         세션 비용 분해: 메인 vs 서브에이전트, "메인이 직접 했다면" 대비 절감 (예: eval/session-cost-example.md)
 ```
 
-표준을 바꾸는 순서: `spec/*.json` 수정 → `python tools/sync_intents.py` → `claude plugin test plugins/jao-orchestrator` → `python eval/run_eval.py --vectors`.
+저장소에는 플러그인 작동에 필요한 것(표준 `spec/`, 플러그인, 문서)만 올립니다. 측정 하네스·픽스처·원자료·테스트·분석 스크립트는 로컬 전용입니다(`.gitignore`).
+
+표준을 바꾸는 순서: `spec/*.json` 수정 → `python tools/sync_intents.py` 로 `generated.ts` 재생성 → 플러그인 재로드. 준수 벡터 `spec/vectors.json` 은 구현이 통과해야 할 기준이며, 검사는 로컬에서 합니다.
 
 ## 다른 하네스로 포팅
 
-JAO 는 Claude Code 전용이 아닙니다. 필요한 훅은 네 가지입니다: (a) 프롬프트 제출 전 가로채기, (b) 모델에 숨은 지시 붙이기, (c) 서브에이전트 생성 시 모델·effort 지정, (d) 선택: 턴별 effort. `spec/intents.*.json` 과 `routing-policy.default.json` 을 그대로 읽고 `vectors.json` 을 통과하면 "JAO 정책 준수"입니다. Python 참조 로직은 `eval/run_eval.py` 의 `decide()` 입니다.
+JAO 는 Claude Code 전용이 아닙니다. 필요한 훅은 네 가지입니다: (a) 프롬프트 제출 전 가로채기, (b) 모델에 숨은 지시 붙이기, (c) 서브에이전트 생성 시 모델·effort 지정, (d) 턴별 메인 모델·effort. `spec/intents.*.json` 과 `routing-policy.default.json` 을 그대로 읽고 `vectors.json` 을 통과하면 "JAO 정책 준수"입니다. 참조 로직은 `plugins/jao-orchestrator/hooks/policy.ts` 의 `decide()` 입니다.
 
 ## 로드맵
 
 - **L3 자동 위임**: 메인 모델의 판단 없이 훅이 직접 서브에이전트를 띄우고 핸드백을 주입.
 - **세션 도구 연동**: 데스크톱 앱의 세션 제안 카드를 `session` 배치에서 자동으로 띄우기.
-- **운영 지표**: 세션당 메인 출력 토큰·위임 횟수·힌트 번복률을 `/jao stats` 로.
-- **영어 평가 세트** `eval/prompts.en.jsonl`.
+- **운영 지표**: 세션당 전환·복귀·위임 횟수와 힌트 번복률을 `/jao stats` 로.
 
 ## 라이선스
 
-MIT. 분류 백엔드 [Jev](https://typesafe.ai/blog/introducing-system-one-models-and-jev) 는 TypeSafe AI 의 서비스입니다. 이 프로젝트는 [claude-code-templates 의 jev-model-router](https://www.aitmpl.com/component/mods/productivity/jev-model-router) 에서 fail-open·비대칭 임계값·메인 모델 고정 원칙을 이어받았습니다.
-
----
-
-## English
-
-**JAO (Jev Agent Auto-Orchestration)** is a harness-independent standard, plus a Claude Code reference plugin, for routing every request by intent. One Jev call (~190 ms, ~$0.00008) answers six questions — kind of work (8 classes), reasoning depth, reading load, risk, prose vs code, topic continuity — and a published policy turns them into a **placement** (main loop, roster subagent, background subagent, or a new session), a **role** (scout / worker / expert / writer), a **model tier** and an **effort**. The main model is never swapped mid-session (prompt cache); heavy and off-topic work leaves the main context and returns as a 15-line summary.
-
-Compared with the existing `jev-model-router` (which picks only model and effort with coding-shaped criteria), JAO adds placement and context protection, a general-purpose Korean-first taxonomy with an English set, a four-role roster, subagent effort enforcement, 22 conformance vectors and a live eval harness. On 40 Korean prompts across dev, business, writing and personal domains, Jev classified 40/40 kinds correctly with mean confidence 0.98.
-
-Install: `/plugin install jao-orchestrator --marketplace ysu7120-lab/Jev-Agent-auto-ocastration`, then set `typesafeApiKey` under `pluginConfigs["jao-orchestrator@jao"]` (set `locale` to `en` for the English question set). Spec: [spec/JAO-SPEC.en.md](spec/JAO-SPEC.en.md).
+MIT. 분류 백엔드 [Jev](https://typesafe.ai/blog/introducing-system-one-models-and-jev) 는 TypeSafe AI 의 서비스입니다. 이 프로젝트는 [claude-code-templates 의 jev-model-router](https://www.aitmpl.com/component/mods/productivity/jev-model-router) 에서 fail-open·비대칭 임계값 원칙을 이어받았고, 메인 모델 전환은 측정을 거쳐 "내려갈 때만, 가드와 함께" 열었습니다.

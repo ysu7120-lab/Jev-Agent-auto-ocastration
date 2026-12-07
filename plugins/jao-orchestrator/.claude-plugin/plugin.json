@@ -1,12 +1,23 @@
 {
   "name": "jao-orchestrator",
-  "version": "0.5.0",
+  "version": "0.8.0",
   "description": "JAO (Jev Agent Auto-Orchestration) reference implementation. Classifies every prompt with TypeSafe's Jev decision model — kind of work, reasoning depth, reading load, risk, prose vs code, topic continuity — and decides where it runs (main loop, a roster subagent, a background subagent, or a new session), on which model tier and at what effort. Korean-first question set with an English set; protects the main session's context by delegating heavy and off-topic work and capping what comes back.",
-  "author": { "name": "Jev-Agent-auto-ocastration contributors" },
+  "author": {
+    "name": "Jev-Agent-auto-ocastration contributors"
+  },
   "homepage": "https://github.com/ysu7120-lab/Jev-Agent-auto-ocastration",
   "license": "MIT",
   "types": "./types/index.d.ts",
-  "keywords": ["mod", "function-hooks", "routing", "orchestration", "jev", "typesafe", "korean", "productivity"],
+  "keywords": [
+    "mod",
+    "function-hooks",
+    "routing",
+    "orchestration",
+    "jev",
+    "typesafe",
+    "korean",
+    "productivity"
+  ],
   "userConfig": {
     "typesafeApiKey": {
       "type": "string",
@@ -20,7 +31,11 @@
       "title": "Classifier backend",
       "description": "auto uses TypeSafe when its key is set, else the built-in classifier",
       "default": "auto",
-      "options": ["auto", "typesafe", "builtin"]
+      "options": [
+        "auto",
+        "typesafe",
+        "builtin"
+      ]
     },
     "typesafeBaseUrl": {
       "type": "string",
@@ -31,15 +46,25 @@
     "typesafeModel": {
       "type": "string",
       "title": "Jev model",
-      "description": "jev-latest, jev-preview, or a versioned id such as jev-1.14.0 for stable results",
+      "description": "Empty uses jev-1.14.0, the release the thresholds and question sets were tuned on; jev-latest moves with TypeSafe releases",
       "default": ""
+    },
+    "classifySamples": {
+      "type": "number",
+      "title": "Classification samples",
+      "description": "Jev calls per classification, run in parallel and averaged (self-consistency, spec §3.1). Jev is sampled, so one call can land on either side of the 0.5 floor; 3 narrows that by √3. 1 = a single call, at most 5",
+      "default": 3
     },
     "mode": {
       "type": "string",
       "title": "Operating mode",
       "description": "active applies decisions; shadow classifies and records them (ledger, logs) but changes nothing, for measuring before trusting; off does nothing",
       "default": "active",
-      "options": ["active", "shadow", "off"]
+      "options": [
+        "active",
+        "shadow",
+        "off"
+      ]
     },
     "recordStats": {
       "type": "boolean",
@@ -70,12 +95,35 @@
       "title": "Question set and hint language",
       "description": "Which intent question set Jev reads and which language the hidden hints to the model are written in",
       "default": "ko",
-      "options": ["ko", "en"]
+      "options": [
+        "ko",
+        "en"
+      ]
     },
-    "fastModel": { "type": "string", "title": "fast tier", "description": "Model alias or id for the fast tier (chat, lookup, research scouting)", "default": "haiku" },
-    "balancedModel": { "type": "string", "title": "balanced tier", "description": "Model alias or id for the balanced tier (build, edit, writing)", "default": "sonnet" },
-    "deepModel": { "type": "string", "title": "deep tier", "description": "Model alias or id for the deep tier (analyze, plan, risky execution)", "default": "opus" },
-    "apexModel": { "type": "string", "title": "apex tier", "description": "Model alias or id for the apex tier; only used when apexEnabled is on", "default": "fable" },
+    "fastModel": {
+      "type": "string",
+      "title": "fast tier",
+      "description": "Model alias or id for the fast tier (chat, lookup, research scouting)",
+      "default": "haiku"
+    },
+    "balancedModel": {
+      "type": "string",
+      "title": "balanced tier",
+      "description": "Model alias or id for the balanced tier (build, edit, writing)",
+      "default": "sonnet"
+    },
+    "deepModel": {
+      "type": "string",
+      "title": "deep tier",
+      "description": "Model alias or id for the deep tier (analyze, plan, risky execution)",
+      "default": "opus"
+    },
+    "apexModel": {
+      "type": "string",
+      "title": "apex tier",
+      "description": "Model alias or id for the apex tier; only used when apexEnabled is on",
+      "default": "fable"
+    },
     "apexEnabled": {
       "type": "boolean",
       "title": "Allow the apex tier",
@@ -91,8 +139,26 @@
     "routeMainModel": {
       "type": "boolean",
       "title": "Route the main loop's model",
-      "description": "Change the main conversation's model on inline turns. Off by default: switching models mid-session invalidates the prompt cache, which can cost more than it saves.",
-      "default": false
+      "description": "Change the main conversation's model on inline turns. On by default since 0.8.0 (2026-12-07, D-001 revised): measured on 12 general-user sessions together with the guard and sticky options, light sessions cost −33%, mixed sessions +17%, all sessions +2.2% against a fable baseline, and quality was unchanged by human judgment. Set false for the pre-0.8.0 behaviour (the main model never changes). Measured 2026-12-05: caches are per model and survive a switch, so switching down costs the cheap model's context write and switching back costs the expensive model's; the saving is large on cold starts and cents in a warm session.",
+      "default": true
+    },
+    "routeMainModelGuard": {
+      "type": "boolean",
+      "title": "Guard the main-model switch",
+      "description": "D-013 option (on by default since 0.8.0, with routeMainModel). With routeMainModel on, switch the main model only to a tier below the current one, and never on a deep (hard) turn: a fable main keeps fable for analyze and plan turns instead of dropping to opus. Found on the general-user prompt set 2026-12-06, where 13 of 60 turns would have gone down on hard questions.",
+      "default": true
+    },
+    "stickyMainModel": {
+      "type": "boolean",
+      "title": "Keep the lower model on undecided turns",
+      "description": "D-015 option (on by default since 0.8.0, with routeMainModel). With routeMainModel on, a turn the classifier could not decide keeps the previous turn's lower model (never below sonnet, and only while the depth score is under stickyMaxDepth) instead of returning to the main model. Measured 2026-12-07 on the general-user sessions: every return to the main model rewrote its cache for about $0.17, and 12 of 21 returns were on turns that needed nothing above the cheap model.",
+      "default": true
+    },
+    "stickyMaxDepth": {
+      "type": "number",
+      "title": "Sticky depth ceiling",
+      "description": "With stickyMainModel on, keep the lower model only while the classifier's depth score (0..3) is under this. 1.0 separates the general-user set's easy turns (median 0.75) from its hard ones (median 1.48): 16 of 18 hard turns go back to the main model, 10 of 38 easy turns go with them.",
+      "default": 1
     },
     "routeSubagents": {
       "type": "boolean",
@@ -118,6 +184,36 @@
       "description": "Also attach a one-line hint when the decision is to handle the request inline (costs a few tokens per turn)",
       "default": false
     },
+    "relayHandback": {
+      "type": "boolean",
+      "title": "Relay compliant handbacks verbatim",
+      "description": "D-011 option. When a subagent's handback is within the line cap and fit for the user as is, the main model relays it under a one-line lead-in instead of rewriting it (saves main output tokens). Off by default.",
+      "default": false
+    },
+    "delegateHeavyOnly": {
+      "type": "boolean",
+      "title": "Delegate base placements only when heavy",
+      "description": "D-012 (on by default since 0.8.0). A kind's own delegate/background placement (build, research) holds only when the request must read many files; otherwise the turn stays inline. Delegation triggered by flags (heavy, topic change, deep) is unchanged. Measured: light build tasks cost 13% less and finish twice as fast inline (ablation 2026-12-05). Set false for the pre-0.8 behavior.",
+      "default": true
+    },
+    "delegateEffort": {
+      "type": "string",
+      "title": "Main-loop effort on delegate turns",
+      "description": "D-011 option. The main loop's effort while it briefs a subagent and relays the result.",
+      "default": "medium",
+      "options": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ]
+    },
+    "approvalContext": {
+      "type": "boolean",
+      "title": "Send the assistant's proposal on short approvals",
+      "description": "D-011 option (on by default since 0.8.0). When the prompt is a short approval (e.g. '네, 시작', 'go ahead'), the tail of the assistant's last message (300 chars) is sent to the classifier as state.offer so the approved work, not the word 'yes', is classified. Off by default.",
+      "default": true
+    },
     "contextWindow": {
       "type": "number",
       "title": "Recent requests sent for topic continuity",
@@ -127,7 +223,7 @@
     "minKindConfidence": {
       "type": "number",
       "title": "Minimum kind confidence",
-      "description": "Below this confidence in the kind of work, the request is left alone",
+      "description": "Below this confidence in the kind of work, the request is left alone. Measured on 93 human-labeled real prompts (2026-12-05): 0.4 decides more turns with 83% of them routed as the true kind would be; 0.3 drops to 78%.",
       "default": 0.5
     },
     "timeoutMs": {
@@ -147,7 +243,11 @@
       "title": "Log style",
       "description": "plain writes a sentence anyone can read (what kind of request, where it runs, why); technical writes the numbers line (kind, depth, heavy, risky, prose, continuity); both writes the sentence and the numbers under it",
       "default": "plain",
-      "options": ["plain", "technical", "both"]
+      "options": [
+        "plain",
+        "technical",
+        "both"
+      ]
     },
     "showBand": {
       "type": "boolean",

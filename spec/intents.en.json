@@ -1,30 +1,47 @@
 {
   "$comment": "JAO standard — Jev (System One) intent question set (English). Every question is evaluated in parallel in one POST /v1/systemone request. Options describe the nature of the work, never the topic. After editing, regenerate plugin code with tools/sync_intents.py.",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "locale": "en",
-  "jev_model": "jev-latest",
+  "jev_model": "jev-1.14.0",
+  "approval_cues": [
+    "yes",
+    "yep",
+    "yeah",
+    "ok",
+    "okay",
+    "sure",
+    "go",
+    "go ahead",
+    "proceed",
+    "continue",
+    "do it",
+    "approved",
+    "please do",
+    "sounds good"
+  ],
   "state": {
     "request": "The user's request as typed (required)",
-    "recent": "The user's previous requests in this conversation, newest first, each at most 160 characters (optional — without it the continuity question is not sent)"
+    "recent": "The user's previous requests in this conversation, newest first, each at most 160 characters (optional — without it the continuity question is not sent)",
+    "offer": "The tail of the assistant's last message (its proposal or question), at most 300 characters (optional — sent only when the request is a short approval)"
   },
   "questions": {
     "kind": {
       "type": "choice",
-      "instructions": "`state.request` is a request a user sent to an AI assistant. Pick the nature of the work needed to handle it. Judge by what has to be done, not by the topic (code, insurance, marketing). When two natures mix, pick the one that accounts for most of the actual work. Cues: 'what is / how do I' is lookup; 'fix / change / translate / summarize this' is edit; 'make / implement / write' is build; 'why / root cause / compare / review' is analyze; 'investigate / look into / survey (many sources)' is research; 'how should we / design / strategy / roadmap' is plan; 'run / deploy / delete / clean up (files, servers)' is operate.",
+      "instructions": "`state.request` is a request a user sent to an AI assistant. Pick the nature of the work needed to handle it. Judge by what has to be done, not by the topic (code, insurance, marketing). When two natures mix, pick the one that accounts for most of the actual work. Cues: 'what is / how do I' is lookup; 'fix / change / translate / summarize this' is edit; 'make / implement / write' is build; 'why / root cause / compare / review' is analyze; 'investigate / look into / survey (many sources)' is research; 'how should we / design / strategy / roadmap' is plan; 'run / deploy / delete / clean up (files, servers)' is operate. If `state.offer` is present, the user is briefly approving the assistant's proposal: judge the approved work described in `state.offer`, not the words of `state.request`.",
       "criteria": {
         "chat": "Small talk, greetings, thanks, a short reaction, a one-line opinion. Answered in a sentence or two with no tools. (e.g. 'thanks!', 'lol true', 'what do you think?')",
-        "lookup": "A question about one fact, definition, usage or simple how-to. Answered from knowledge or one quick look. Nothing is produced and nothing is judged. (e.g. 'what is X', 'how do I do Y', 'what does this flag mean')",
+        "lookup": "A question about one fact, definition, usage or simple how-to. Answered from knowledge or one quick look. Also a single value found inside a file, folder, table or document — a count, a date, an amount, whether something was mentioned — as long as nothing is changed or moved (that would be operate) and no cause or quality is judged (that would be analyze). Nothing is produced and nothing is judged. (e.g. 'what is X', 'how do I do Y', 'what does this flag mean', 'how many files are in the quotes folder?', 'did the memo mention a deadline?')",
         "edit": "A local change to text, code or data that already exists: typo and wording fixes, renames, formatting, translation, summarization, format conversion. What to change and how is already decided. (e.g. 'translate this paragraph', 'rename this variable', 'turn this into a table')",
         "build": "Creating a defined deliverable from scratch: implementing a feature, writing a script or query, writing a document, report, proposal or email, writing tests. Requirements are fairly clear and the shape of the result is known. (e.g. 'add feature X', 'draft the report', 'build a crawler')",
-        "analyze": "Reasoning about causes and evidence to reach a judgment: tracing a bug or outage, analyzing data, comparing alternatives, reviewing code or documents, assessing feasibility. The reasoning is the point. (e.g. 'why do we get a 500', 'compare these two approaches', 'review this code')",
+        "analyze": "Reasoning about causes and evidence to reach a judgment: tracing a bug or outage, analyzing data, comparing alternatives, reviewing code or documents, assessing feasibility. The reasoning is the point. Finding one value (lookup) or transcribing into a given format (edit) is not analysis. (e.g. 'why do we get a 500', 'compare these two approaches', 'review this code')",
         "research": "Broad investigation across many sources: gathering material, surveying market, technology or regulatory trends, mapping a whole codebase, finding prior art. Reading is most of the work. (e.g. 'survey the trends and summarize', 'map this repository', 'find related papers')",
         "plan": "Deciding direction: design and architecture, strategy and roadmaps, prioritization and decisions, requirements shaping, discussing approaches. Judgment and trade-offs matter more than a single right answer. (e.g. 'let's design this together', 'what should we do first next quarter', 'how should we structure this')",
-        "operate": "Actually carrying something out: deploying, changing servers or settings, installing packages, organizing, moving or deleting files, running repetitive tasks, executing commands. The goal is a changed state, not a deliverable. (e.g. 'deploy it', 'change the prod setting', 'clean up this folder', 'run the tests')"
+        "operate": "Actually carrying something out: deploying, changing servers or settings, installing packages, organizing, moving or deleting files, running repetitive tasks, executing commands. The goal is a changed state, not a deliverable. Counting or finding what is inside files or folders without changing them is lookup, not operate. (e.g. 'deploy it', 'change the prod setting', 'clean up this folder', 'run the tests')"
       }
     },
     "depth": {
       "type": "score",
-      "instructions": "How much step-by-step reasoning does `state.request` need to be handled well? Judge by difficulty of judgment, not by length of the answer.",
+      "instructions": "How much step-by-step reasoning does `state.request` need to be handled well? Judge by difficulty of judgment, not by length of the answer. If `state.offer` is present, the user is briefly approving the assistant's proposal: judge the approved work described in `state.offer`, not the words of `state.request`.",
       "criteria": [
         "Almost none — answer or act right away",
         "Some — a few checks or a simple combination",
@@ -34,7 +51,7 @@
     },
     "heavy": {
       "type": "noul",
-      "instructions": "Carrying out `state.request` requires reading a large volume of files, documents, search results or conversation history.",
+      "instructions": "Carrying out `state.request` requires reading a large volume of files, documents, search results or conversation history. If `state.offer` is present, the user is briefly approving the assistant's proposal: judge the approved work described in `state.offer`, not the words of `state.request`.",
       "criteria": {
         "true": "Many files, long documents, a whole repository or many search results must be read",
         "false": "Only the request itself or one or two short pieces of material are needed"
@@ -42,7 +59,7 @@
     },
     "risky": {
       "type": "noul",
-      "instructions": "Actually carrying out `state.request` would change a production environment, real money, credentials or something already published, or cause a deletion or change that cannot be undone. Writing code about such things, or testing locally, does not count.",
+      "instructions": "Actually carrying out `state.request` would change a production environment, real money, credentials or something already published, or cause a deletion or change that cannot be undone. Writing code about such things, or testing locally, does not count. If `state.offer` is present, the user is briefly approving the assistant's proposal: judge the approved work described in `state.offer`, not the words of `state.request`.",
       "criteria": {
         "true": "Hard-to-reverse execution: production databases, servers, deployments, payments, permissions, outbound sending (email, posting), mass deletion",
         "false": "Writing code or documents, reading, local testing, easily reversible changes"
@@ -50,7 +67,7 @@
     },
     "prose": {
       "type": "noul",
-      "instructions": "The deliverable of `state.request` is human-readable writing (a document, report, proposal, email, translation, summary, explanation) rather than code or commands.",
+      "instructions": "The deliverable of `state.request` is human-readable writing (a document, report, proposal, email, translation, summary, explanation) rather than code or commands. If `state.offer` is present, the user is briefly approving the assistant's proposal: judge the approved work described in `state.offer`, not the words of `state.request`.",
       "criteria": {
         "true": "Writing, a document, a translation, a summary or an explanation is the deliverable",
         "false": "Code, configuration, scripts, execution results or data are the deliverable, or there is no deliverable"
@@ -58,7 +75,9 @@
     },
     "continuity": {
       "type": "noul",
-      "requires_state": ["recent"],
+      "requires_state": [
+        "recent"
+      ],
       "instructions": "`state.recent` lists the user's previous requests in this conversation, newest first. `state.request` continues the same topic and the same working context as those requests.",
       "criteria": {
         "true": "A follow-up, correction or further question about the same project, file, problem or topic",

@@ -35,8 +35,16 @@ export type BandState = {
   numbers: string
 }
 
+/**
+ * The model the previous turn's main loop actually ran on (JAO-SPEC §5 10b input
+ * C.prevMainModel). Written with `lasts: "transcript"` so it comes back with the
+ * conversation: each `claude -p --resume` turn is a new process, and so is a
+ * hot reload. Null before the first routed turn.
+ */
+export type PrevMainModel = { model: string } | null
+
 declare module 'claude-code' {
   interface PluginState {
-    'jao-orchestrator': { band: BandState | null; bandNumbers: boolean }
+    'jao-orchestrator': { band: BandState | null; bandNumbers: boolean; prevMainModel: PrevMainModel }
   }
 }
