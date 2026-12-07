@@ -8,7 +8,7 @@
 
 | 프로젝트 | 정하는 것 | 방식 | JAO 와 다른 점 | 활성도 (확인) |
 |---|---|---|---|---|
-| [Ruivalim/decision-router](https://github.com/Ruivalim/decision-router) | 모델 (haiku/sonnet/opus) | CLI + Claude Code 명령 + Pi 확장. choice, **순서 뒤집은 choice(평균)**, 0~4 복잡도 score 를 병렬 3개. 복잡도 하한을 코드에 둠. minConfidence 0.3 | 훅이 아니라 명령이라 자동 적용이 없다. 배치·effort 없음 | 0 스타, 2026-10-04 |
+| [Ruivalim/decision-router](https://github.com/Ruivalim/decision-router) | 모델 (haiku/sonnet/opus) | CLI + Claude Code 명령 + Pi 확장. choice, **순서 뒤집은 choice(평균)**, 0–4 복잡도 score 를 병렬 3개. 복잡도 하한을 코드에 둠. minConfidence 0.3 | 훅이 아니라 명령이라 자동 적용이 없다. 배치·effort 없음 | 0 스타, 2026-10-04 |
 | [Yaxin9Luo/spending-effort-with-jev](https://github.com/Yaxin9Luo/spending-effort-with-jev) | 턴별 effort, 서브에이전트 effort 상한 | 훅으로 그 턴의 effort 덮어씀. 분포 70% 이상이 한 단계 이상 떨어진 쪽일 때만 전환, **임계값을 10회 응답 후 자동 조정**, 같은 메시지 재질문 안 함, `/effort-ledger`, 상태줄 게이지, `zh` 옵션 | effort 만. 모델·배치 없음. 중국어 평가 포함 | 7 스타, 2026-10-15 |
 | [trungnt13/claude-system1](https://github.com/trungnt13/claude-system1) | 요청별 effort | "선택된 모델 요청 전" 훅. 과제·지침·최근 대화·현재 effort 를 보내고 선택지 중 하나. 실패 시 기존 effort 복원, 지수 쿨다운 | effort 만. 신뢰도 임계값 없음 | 0 스타 (보고) |
 | [shimo4228/jev-skill-router](https://github.com/shimo4228/jev-skill-router) | 적합한 **스킬** | `UserPromptSubmit` 클래식 훅. 기본 **shadow 모드**(로그만). 2단계 choice + noul 게이트 0.30. 결정 로그에 프롬프트 해시·길이·**질문 문구 해시** 만 저장. 일본어로 측정, 임계값 미보정이라 밝힘 | 스킬 선택이지 모델·배치가 아님 | 23 스타, 2026-10-10 |
@@ -54,7 +54,7 @@
 - 핸드백 15줄 상한, 주제 전환 감지(continuity).
 
 **남이 더 잘하는 것**:
-- **정직한 측정**: JevAgentHarness 는 Terminal-Bench 2.0 수치(성공률이 떨어진 설정 포함)를, jcm-router 는 손해 본 버전($19.53 손실)을 README 에 적었다. JAO 는 분류 정확도만 있고 작업 단위 비용·품질은 없다(D-004).
+- **정직한 측정**: JevAgentHarness 는 Terminal-Bench 2.0 수치(성공률이 떨어진 설정 포함)를, jcm-router 는 손해 본 버전($19.53 손실)을 README 에 적었다. JAO 는 분류 정확도와 작업 단위 비용·품질을 [MEASUREMENT.md](MEASUREMENT.md) 에 적는다(D-004).
 - **shadow 모드**: jev-skill-router·OMC·JevAgentHarness 는 "동작을 바꾸지 않고 로그만" 모드를 기본 또는 옵션으로 둔다.
 - **캐시 비용을 돈으로 계산한 전환 게이트**: jcm-router `switchPaysOff`, jevonian 의 캐시 전환 페널티, gargpratyush 의 "캐시 낭비 큰 하향 거부".
 - **안전 장치**: 전환 횟수 상한·안정 턴(Jev-Auto-Router), 크래시 3회 후 passthrough(jcm-router), 실패 시 effort 복원과 지수 쿨다운(claude-system1).
