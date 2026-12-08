@@ -96,7 +96,7 @@ Options live under `pluginConfigs.<plugin id>.options` in `~/.claude/settings.js
 With the default `logStyle: plain`, each request gets one sentence in the transcript: what kind of work JAO took it for, where it runs, and why. The same sentence heads the band above the prompt, with `numbers` and `hide` buttons, and an Agent call's row carries a dim note about what the router did to it.
 
 ```
-JAO 0.8.1 · 준비 · Jev(typesafe) · 한국어 · active
+JAO 0.8.2 · 준비 · Jev(typesafe) · 한국어 · active
 JAO · 만들기(확실) → worker 에 위임 (sonnet/high), 요약만 받음 · 이유: 읽을 양이 많음 · 0.2s
 JAO · 이번 턴 추론 medium 로 조정
 JAO · 결정 적용: worker sonnet/high
@@ -107,7 +107,7 @@ JAO · 결정 적용: worker sonnet/high
 `logStyle: technical` writes the numbers line instead, the format of 0.1 to 0.3, and `both` writes the sentence with the numbers under it:
 
 ```
-[jao] JAO 0.8.1 ready · ko · typesafe (https://api.typesafe.ai/v1/systemone, jev-1.14.0 × 3 samples) · routing main effort, subagents, hints
+[jao] JAO 0.8.2 ready · ko · typesafe (https://api.typesafe.ai/v1/systemone, jev-1.14.0 × 3 samples) · routing main effort, subagents, hints
 [jao] kind=build(0.98) depth=2.0 heavy=0.82 risky=0.45 prose=0.10 continuity=0.91 → delegate worker (sonnet/high) · 190ms
 [jao] main loop → effort medium (build, delegate)
 [jao] jao-orchestrator:worker → sonnet/high (decision for this turn)

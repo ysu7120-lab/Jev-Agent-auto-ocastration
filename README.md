@@ -217,7 +217,7 @@ spec/                         표준 (하네스 독립)
   intents.ko.json / .en.json  Jev 질문 세트: 분류의 정의 (한국어 기본, 어미 단서 포함 · 영어 세트 동일 구조)
   routing-policy.default.json 기본 라우팅 정책: 결정의 정의 (0.4.0)
   vectors.json                준수 벡터 50개: 어떤 구현이든 통과해야 함
-plugins/jao-orchestrator/     Claude Code 참조 구현 (준수 레벨 L2, 0.8.1)
+plugins/jao-orchestrator/     Claude Code 참조 구현 (준수 레벨 L2, 0.8.2)
   .claude-plugin/plugin.json  매니페스트: 옵션과 기본값
   hooks/                      policy.ts(결정) · jev.ts(API) · jao-orchestrator.tsx(훅) · ui-text.ts(사용자용 문구) · generated.ts(spec 생성물)
   agents/                     scout · worker · expert · writer
