@@ -102,7 +102,7 @@ JAO · 이번 턴 추론 medium 로 조정
 JAO · 결정 적용: worker sonnet/high
 ```
 
-(`locale: en` writes the same lines in English: `JAO · build(sure) → delegated to worker (sonnet/high), summary back · because: a lot to read · 0.2s`.) Other examples: `JAO · 실행(보통) → 이 대화에서 직접 처리 (추론 medium) · 0.2s`; `JAO · 분류하지 못함 → 평소대로 처리`; in `shadow` mode a ` · 관찰만(적용 안 함)` suffix; with the built-in classifier ` · 내장 분류기, 권고만`.
+(`locale: en` writes the same lines in English: `JAO · build(sure) → delegated to worker (sonnet/high), summary back · because: a lot to read · 0.2s`.) Other examples: `JAO · 실행(보통) → 이 대화에서 직접 처리 (추론 medium) · 0.2s`; `JAO · 일반 질문 → 평소대로 처리`; in `shadow` mode a ` · 관찰만(적용 안 함)` suffix; with the built-in classifier ` · 내장 분류기, 권고만`.
 
 `logStyle: technical` writes the numbers line instead, the format of 0.1 to 0.3, and `both` writes the sentence with the numbers under it:
 

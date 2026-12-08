@@ -107,7 +107,7 @@ export function plainDecision(
   const ko = opts.locale === 'ko'
   const took = ms === null ? '' : ` · ${(ms / 1000).toFixed(1)}s`
   if (!decision) {
-    return `${ko ? 'JAO · 분류하지 못함 → 평소대로 처리' : 'JAO · no classification → handled as usual'}${took}`
+    return `${ko ? 'JAO · 일반 질문 → 평소대로 처리' : 'JAO · general question → handled as usual'}${took}`
   }
   const reasons = reasonList(decision, opts.locale)
   const parts = [decisionHead(decision, opts.locale)]
@@ -186,7 +186,7 @@ export function agentNoteText(note: AgentNote, locale: Locale): string {
 /** The band's headline once a decision exists: `JAO ● 실행(보통) → … · 이유: …`. */
 export function bandText(decision: DecisionView | null, locale: Locale, shadow: boolean): string {
   const ko = locale === 'ko'
-  if (!decision) return ko ? 'JAO ● 분류하지 못함 → 평소대로 처리' : 'JAO ● no classification → handled as usual'
+  if (!decision) return ko ? 'JAO ● 일반 질문 → 평소대로 처리' : 'JAO ● general question → handled as usual'
   const reasons = reasonList(decision, locale)
   const parts = [
     `JAO ● ${kindLabel(decision.kind, locale)}(${confidenceLabel(decision.kindConf, locale)}) → ${placementText(decision, locale)}`,
