@@ -164,7 +164,7 @@ JAO 가 모델 라우터가 아니라 오케스트레이션인 이유는 **요�
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/model-switch-dark.svg" />
-    <img src="docs/assets/model-switch-light.svg" alt="fable 메인에서 턴마다 정해지는 모델: 간단한 질문은 haiku, 문서 한 군데 수정은 sonnet, 원인 분석·설계는 fable 유지. 분류가 불확실하면 직전 낮은 모델을 유지하고(haiku에서 쉬우면 sonnet), 어려울 수 있으면 fable로 복귀한다." width="771" />
+    <img src="docs/assets/model-switch-light.svg" alt="fable 메인에서 턴마다 정해지는 모델: 간단한 질문은 haiku, 문서 한 군데 수정은 sonnet, 원인 분석·설계는 fable 유지. 분류가 불확실하면 직전 낮은 모델을 유지하고(haiku에서 쉬우면 sonnet), 어려울 수 있으면 fable로 복귀한다." width="860" />
   </picture>
 </p>
 

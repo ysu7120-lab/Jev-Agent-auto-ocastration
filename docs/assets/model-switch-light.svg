@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg viewBox="0 0 771 190" data-reader-fit="intrinsic-height" data-lifecycle-layout="main-path-v3" role="img" lang="ko" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-motion-choreography="walk" style="--flow-cycle: 4.240s; width: 771px; height: 190px; min-width: 0px;" width="771" height="190" xmlns="http://www.w3.org/2000/svg" data-theme="light"><style>
+<svg viewBox="0 0 740 190" data-reader-fit="intrinsic-height" data-lifecycle-layout="main-path-v3" role="img" lang="ko" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-motion-choreography="walk" style="--flow-cycle: 4.240s; width: 740px; height: 190px; min-width: 0px;" width="740" height="190" xmlns="http://www.w3.org/2000/svg" data-theme="light"><style>
 /*
 JetBrains Mono variable WOFF2 subsets from Google Fonts service revision v24.
 These fixed bytes are shared by the viewer and its SVG/raster exports.
@@ -486,7 +486,7 @@ svg[data-preset="editorial"] { --flow-halo-peak: 0.07; --flow-glow-peak: 0.28; -
   92.453% { filter: var(--ambient-node-base-filter, none); }
 }
 :root, svg { --bg: #f4f5f7; --grid: #e9edf2; --canvas-dot: #e2e7ec; --text: #111827; --text-muted: #5b6474; --text-dim: #9aa3b2; --text-faint: #6b7280; --panel: #ffffff; --panel-border: #e5e7eb; --lane-fill: rgba(248, 250, 252, 0.65); --lane-stroke: #cbd5e1; --arrow: #64748b; --arrow-emphasis: #059669; --arrow-security: #b43b57; --arrow-dashed: #6d4fc2; --edge-label: #5b6474; --mask: #ffffff; --frontend-fill: rgba(34, 211, 238, 0.15); --frontend-stroke: #0891b2; --backend-fill: rgba(52, 211, 153, 0.18); --backend-stroke: #059669; --database-fill: rgba(167, 139, 250, 0.2); --database-stroke: #7c3aed; --cloud-fill: rgba(251, 191, 36, 0.18); --cloud-stroke: #d97706; --security-fill: rgba(251, 113, 133, 0.15); --security-stroke: #e11d48; --messagebus-fill: rgba(251, 146, 60, 0.15); --messagebus-stroke: #ea580c; --external-fill: rgba(148, 163, 184, 0.18); --external-stroke: #64748b; --toolbar-bg: rgba(255, 255, 255, 0.92); --toolbar-border: #cbd5e1; --toolbar-text: #334155; --toolbar-hover: #ffffff; --toolbar-menu-bg: #ffffff; --reader-accent: #077f9c; --flow-cycle: ; --flow-halo-peak: ; --flow-glow-peak: ; --flow-tail-peak: ; --flow-head-peak: ; --flow-wake-peak: ; --flow-ripple-peak: ; --flow-peak: ; }
-</style><rect x="0" y="0" width="771" height="190" fill="#f4f5f7"/><metadata id="archify-software-notices">NOTICE
+</style><rect x="0" y="0" width="740" height="190" fill="#f4f5f7"/><metadata id="archify-software-notices">NOTICE
 Archify
 Copyright (c) 2026 tt-a1i (Archify)
 Copyright (c) 2025 Cocoon AI
@@ -881,74 +881,74 @@ opened. The complete license is preserved in
 
         <!-- Transition paths -->
         <g data-graph-role="automatic-crossover" style="--step:0">
-          <path data-graph-role="automatic-crossover-underlay" d="M 208 126 L 312 126" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="fable" data-edge-to="haiku" data-edge-label="간단한 질문" data-edge-key="0" data-edge-id="t-haiku" data-composition-points="208,126;312,126" data-composition-crossover="halo" data-composition-independent="true" d="M 208 126 L 312 126" class="a-emphasis" data-animate="edge" style="--step: 0;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 196 126 L 300 126" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="fable" data-edge-to="haiku" data-edge-label="간단한 질문" data-edge-key="0" data-edge-id="t-haiku" data-composition-points="196,126;300,126" data-composition-crossover="halo" data-composition-independent="true" d="M 196 126 L 300 126" class="a-emphasis" data-animate="edge" style="--step: 0;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
-          <path data-graph-role="automatic-crossover-underlay" d="M 459 126 L 575 126" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="haiku" data-edge-to="sonnet" data-edge-label="불확실 · 쉬움" data-edge-key="1" data-edge-id="t-keep" data-composition-points="459,126;575,126" data-composition-crossover="halo" data-composition-independent="true" d="M 459 126 L 575 126" class="a-emphasis" data-animate="edge" style="--step: 1;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 440 126 L 544 126" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="haiku" data-edge-to="sonnet" data-edge-label="불확실·쉬움" data-edge-key="1" data-edge-id="t-keep" data-composition-points="440,126;544,126" data-composition-crossover="halo" data-composition-independent="true" d="M 440 126 L 544 126" class="a-emphasis" data-animate="edge" style="--step: 1;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
-          <path data-graph-role="automatic-crossover-underlay" d="M 145 94 L 145 76 Q 145 64 157 64 L 620 64 Q 632 64 632 76 L 632 94" fill="none" stroke="var(--mask)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="fable" data-edge-to="sonnet" data-edge-label="문서 한 군데 수정" data-edge-key="2" data-edge-id="t-edit" data-composition-points="145,94;145,64;632,64;632,94" data-composition-crossover="halo" data-composition-independent="true" d="M 145 94 L 145 76 Q 145 64 157 64 L 620 64 Q 632 64 632 76 L 632 94" class="a-default" data-animate="edge" style="--step: 2;" stroke-width="1.2" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 139 94 L 139 76 Q 139 64 151 64 L 589 64 Q 601 64 601 76 L 601 94" fill="none" stroke="var(--mask)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="fable" data-edge-to="sonnet" data-edge-label="문서 수정" data-edge-key="2" data-edge-id="t-edit" data-composition-points="139,94;139,64;601,64;601,94" data-composition-crossover="halo" data-composition-independent="true" d="M 139 94 L 139 76 Q 139 64 151 64 L 589 64 Q 601 64 601 76 L 601 94" class="a-default" data-animate="edge" style="--step: 2;" stroke-width="1.2" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
-          <path data-graph-role="automatic-crossover-underlay" d="M 658 94 L 658 52 Q 658 40 646 40 L 131 40 Q 119 40 119 52 L 119 94" fill="none" stroke="var(--mask)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="sonnet" data-edge-to="fable" data-edge-label="불확실 · 어려울 수 있음 → 복귀" data-edge-key="3" data-edge-id="t-back" data-composition-points="658,94;658,40;119,40;119,94" data-composition-crossover="halo" data-composition-independent="true" d="M 658 94 L 658 52 Q 658 40 646 40 L 131 40 Q 119 40 119 52 L 119 94" class="a-security" data-animate="edge" style="--step: 3;" stroke-width="1.2" marker-end="url(#arrowhead-security)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 627 94 L 627 52 Q 627 40 615 40 L 125 40 Q 113 40 113 52 L 113 94" fill="none" stroke="var(--mask)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="sonnet" data-edge-to="fable" data-edge-label="불확실·어려움 → 복귀" data-edge-key="3" data-edge-id="t-back" data-composition-points="627,94;627,40;113,40;113,94" data-composition-crossover="halo" data-composition-independent="true" d="M 627 94 L 627 52 Q 627 40 615 40 L 125 40 Q 113 40 113 52 L 113 94" class="a-security" data-animate="edge" style="--step: 3;" stroke-width="1.2" marker-end="url(#arrowhead-security)"/>
         </g>
 
 
         <!-- States -->
-        <g id="node-fable" data-node-id="fable" data-node-label="메인 모델 (fable)" tabindex="0" role="button" aria-label="메인 모델 (fable) 포커스, 분석 · 설계는 그대로, 라이프사이클 상태" aria-pressed="false" data-node-kind="start" data-node-sublabel="분석 · 설계는 그대로" data-node-tag="기본" data-node-context="라이프사이클 상태">
-          <title>메인 모델 (fable) · 분석 · 설계는 그대로 · 라이프사이클 상태 · 기본</title>
-          <rect x="56" y="94" width="152" height="64" rx="8" class="c-mask"/>
-          <rect x="56" y="94" width="152" height="64" rx="8" class="c-frontend" data-animate="node" style="--step: 0; --flow-node-name: archify-relay-node-0;" stroke-width="1.5"/>
+        <g id="node-fable" data-node-id="fable" data-node-label="메인 (fable)" tabindex="0" role="button" aria-label="메인 (fable) 포커스, 분석 · 설계 유지, 라이프사이클 상태" aria-pressed="false" data-node-kind="start" data-node-sublabel="분석 · 설계 유지" data-node-tag="기본" data-node-context="라이프사이클 상태">
+          <title>메인 (fable) · 분석 · 설계 유지 · 라이프사이클 상태 · 기본</title>
+          <rect x="56" y="94" width="140" height="64" rx="8" class="c-mask"/>
+          <rect x="56" y="94" width="140" height="64" rx="8" class="c-frontend" data-animate="node" style="--step: 0; --flow-node-name: archify-relay-node-0;" stroke-width="1.5"/>
           <g aria-hidden="true" data-lifecycle-initial-marker=""><circle cx="30" cy="126" r="4.5" style="fill: var(--arrow-emphasis)"/><path d="M 34.5 126 L 49 126" class="a-emphasis" stroke-width="1.4"/><path d="M 48 122.5 L 55 126 L 48 129.5 Z" style="fill: var(--arrow-emphasis)"/></g>
           
-          <text data-node-label="" x="136.2" y="117" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">메인 모델 (fable)</text>
-          <text x="132" y="134" class="t-muted" font-size="9" text-anchor="middle">분석 · 설계는 그대로</text>
-          <text x="132" y="149" class="t-frontend" font-size="8" text-anchor="middle">기본</text>
+          <text data-node-label="" x="126" y="117" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">메인 (fable)</text>
+          <text x="126" y="134" class="t-muted" font-size="9" text-anchor="middle">분석 · 설계 유지</text>
+          <text x="126" y="149" class="t-frontend" font-size="8" text-anchor="middle">기본</text>
         </g>
 
-        <g id="node-haiku" data-node-id="haiku" data-node-label="haiku" tabindex="0" role="button" aria-label="haiku 포커스, 인사 · 값 하나 찾기, 라이프사이클 상태" aria-pressed="false" data-node-kind="success" data-node-sublabel="인사 · 값 하나 찾기" data-node-tag="가장 저렴" data-node-context="라이프사이클 상태">
-          <title>haiku · 인사 · 값 하나 찾기 · 라이프사이클 상태 · 가장 저렴</title>
-          <rect x="312" y="94" width="147" height="64" rx="8" class="c-mask"/>
-          <rect x="312" y="94" width="147" height="64" rx="8" class="c-backend" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-1;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="success" class="semantic-sigil s-backend" transform="translate(318 100) scale(0.6875)">
+        <g id="node-haiku" data-node-id="haiku" data-node-label="haiku" tabindex="0" role="button" aria-label="haiku 포커스, 인사 · 값 찾기, 라이프사이클 상태" aria-pressed="false" data-node-kind="success" data-node-sublabel="인사 · 값 찾기" data-node-tag="저렴" data-node-context="라이프사이클 상태">
+          <title>haiku · 인사 · 값 찾기 · 라이프사이클 상태 · 저렴</title>
+          <rect x="300" y="94" width="140" height="64" rx="8" class="c-mask"/>
+          <rect x="300" y="94" width="140" height="64" rx="8" class="c-backend" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-1;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="success" class="semantic-sigil s-backend" transform="translate(306 100) scale(0.6875)">
             <circle cx="8" cy="8" r="5.3"/>
             <path d="m5.2 8 1.8 1.8 3.8-4"/>
           </g>
-          <text data-node-label="" x="385.5" y="117" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">haiku</text>
-          <text x="385.5" y="134" class="t-muted" font-size="9" text-anchor="middle">인사 · 값 하나 찾기</text>
-          <text x="385.5" y="149" class="t-backend" font-size="8" text-anchor="middle">가장 저렴</text>
+          <text data-node-label="" x="370" y="117" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">haiku</text>
+          <text x="370" y="134" class="t-muted" font-size="9" text-anchor="middle">인사 · 값 찾기</text>
+          <text x="370" y="149" class="t-backend" font-size="8" text-anchor="middle">저렴</text>
         </g>
 
-        <g id="node-sonnet" data-node-id="sonnet" data-node-label="sonnet" tabindex="0" role="button" aria-label="sonnet 포커스, 하한 · 보통 수정, 라이프사이클 상태" aria-pressed="false" data-node-kind="active" data-node-sublabel="하한 · 보통 수정" data-node-tag="유지 하한" data-node-context="라이프사이클 상태">
-          <title>sonnet · 하한 · 보통 수정 · 라이프사이클 상태 · 유지 하한</title>
-          <rect x="575" y="94" width="140" height="64" rx="8" class="c-mask"/>
-          <rect x="575" y="94" width="140" height="64" rx="8" class="c-frontend" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-2;" stroke-width="1.5"/>
+        <g id="node-sonnet" data-node-id="sonnet" data-node-label="sonnet" tabindex="0" role="button" aria-label="sonnet 포커스, 보통 수정, 라이프사이클 상태" aria-pressed="false" data-node-kind="active" data-node-sublabel="보통 수정" data-node-tag="하한" data-node-context="라이프사이클 상태">
+          <title>sonnet · 보통 수정 · 라이프사이클 상태 · 하한</title>
+          <rect x="544" y="94" width="140" height="64" rx="8" class="c-mask"/>
+          <rect x="544" y="94" width="140" height="64" rx="8" class="c-frontend" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-2;" stroke-width="1.5"/>
           
-          <text data-node-label="" x="645" y="117" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">sonnet</text>
-          <text x="645" y="134" class="t-muted" font-size="9" text-anchor="middle">하한 · 보통 수정</text>
-          <text x="645" y="149" class="t-frontend" font-size="8" text-anchor="middle">유지 하한</text>
+          <text data-node-label="" x="614" y="117" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">sonnet</text>
+          <text x="614" y="134" class="t-muted" font-size="9" text-anchor="middle">보통 수정</text>
+          <text x="614" y="149" class="t-frontend" font-size="8" text-anchor="middle">하한</text>
         </g>
 
         <!-- Transition labels -->
         <g data-edge-from="fable" data-edge-to="haiku" data-edge-label="간단한 질문" data-edge-key="0" data-edge-id="t-haiku">
-          <rect x="221" y="104" width="78" height="16" rx="4" class="c-mask"/>
-          <text x="260" y="115.5" class="t-edge-emphasis" font-size="10" text-anchor="middle">간단한 질문</text>
+          <rect x="209" y="104" width="78" height="16" rx="4" class="c-mask"/>
+          <text x="248" y="115.5" class="t-edge-emphasis" font-size="10" text-anchor="middle">간단한 질문</text>
         </g>
-        <g data-edge-from="haiku" data-edge-to="sonnet" data-edge-label="불확실 · 쉬움" data-edge-key="1" data-edge-id="t-keep">
-          <rect x="472" y="104" width="90" height="16" rx="4" class="c-mask"/>
-          <text x="517" y="115.5" class="t-edge-emphasis" font-size="10" text-anchor="middle">불확실 · 쉬움</text>
+        <g data-edge-from="haiku" data-edge-to="sonnet" data-edge-label="불확실·쉬움" data-edge-key="1" data-edge-id="t-keep">
+          <rect x="453" y="104" width="78" height="16" rx="4" class="c-mask"/>
+          <text x="492" y="115.5" class="t-edge-emphasis" font-size="10" text-anchor="middle">불확실·쉬움</text>
         </g>
-        <g data-edge-from="fable" data-edge-to="sonnet" data-edge-label="문서 한 군데 수정" data-edge-key="2" data-edge-id="t-edit">
-          <rect x="331.5" y="56" width="114" height="16" rx="4" class="c-mask"/>
-          <text x="388.5" y="67.5" class="t-muted" font-size="10" text-anchor="middle">문서 한 군데 수정</text>
+        <g data-edge-from="fable" data-edge-to="sonnet" data-edge-label="문서 수정" data-edge-key="2" data-edge-id="t-edit">
+          <rect x="337" y="56" width="66" height="16" rx="4" class="c-mask"/>
+          <text x="370" y="67.5" class="t-muted" font-size="10" text-anchor="middle">문서 수정</text>
         </g>
-        <g data-edge-from="sonnet" data-edge-to="fable" data-edge-label="불확실 · 어려울 수 있음 → 복귀" data-edge-key="3" data-edge-id="t-back">
-          <rect x="292.5" y="32" width="192" height="16" rx="4" class="c-mask"/>
-          <text x="388.5" y="43.5" class="t-edge-security" font-size="10" text-anchor="middle">불확실 · 어려울 수 있음 → 복귀</text>
+        <g data-edge-from="sonnet" data-edge-to="fable" data-edge-label="불확실·어려움 → 복귀" data-edge-key="3" data-edge-id="t-back">
+          <rect x="304" y="32" width="132" height="16" rx="4" class="c-mask"/>
+          <text x="370" y="43.5" class="t-edge-security" font-size="10" text-anchor="middle">불확실·어려움 → 복귀</text>
         </g>
 
         <!-- Legend -->
