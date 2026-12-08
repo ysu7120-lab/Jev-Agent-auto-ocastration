@@ -122,17 +122,14 @@ JAO 가 모델 라우터가 아니라 오케스트레이션인 이유는 **요�
 
 ## 어떻게 동작하나
 
-```mermaid
-flowchart LR
-    U["사용자 프롬프트"] --> J["Jev 분류<br/>6개 질문 병렬 · 3표본 평균<br/>약 190 ms · $0.00008"]
-    J --> P["라우팅 정책<br/>kind · depth · heavy · risky · continuity<br/>→ 배치 · 역할 · 티어 · effort"]
-    P --> H["훅이 적용<br/>모델 · effort 전환<br/>메인에 숨은 힌트"]
-    H --> I["이 대화에서 처리<br/>haiku · sonnet · 메인 모델"]
-    H --> D["서브에이전트 위임<br/>scout · worker · expert · writer<br/>15줄 요약만 돌려받음"]
-    H --> B["백그라운드 조사<br/>scout"]
-    H --> S["새 세션 제안<br/>주제가 바뀐 실질 작업"]
-    J -. "시간 초과 · 저신뢰" .-> F["평소처럼 처리<br/>fail-open"]
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/how-it-works-dark.svg" />
+    <img src="docs/assets/how-it-works-light.svg" alt="JAO 동작 흐름: 프롬프트를 Jev 가 분류(약 190 ms)하면 라우팅 정책이 결정하고, 훅이 적용해 이 대화·서브에이전트·새 세션 중 한 곳에서 처리한다. 분류가 늦거나 불확실하면 평소처럼 처리한다." width="798" />
+  </picture>
+</p>
+
+<sub>Jev 분류는 질문 6개를 병렬로 보내 3표본을 평균합니다. 서브에이전트는 scout · worker · expert · writer 이고, 많이 읽는 조사는 백그라운드로도 돌립니다.</sub>
 
 분류 한 번으로 **어디서**(이 대화 · 서브에이전트 · 백그라운드 · 새 세션), **누가**(역할), **어떤 모델로**(티어), **얼마나 깊게**(effort) 처리할지 정하고, 훅이 그 결정을 실제 모델·effort 에 반영합니다. 분류가 늦거나 불확실하면 아무것도 바꾸지 않습니다.
 
