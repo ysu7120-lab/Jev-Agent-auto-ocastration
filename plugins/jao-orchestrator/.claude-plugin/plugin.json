@@ -58,7 +58,7 @@
     "mode": {
       "type": "string",
       "title": "Operating mode",
-      "description": "active applies decisions; shadow classifies and records them (ledger, logs) but changes nothing, for measuring before trusting; off does nothing",
+      "description": "active applies decisions; shadow classifies and records them (decision log) but changes nothing, for measuring before trusting; off does nothing",
       "default": "active",
       "options": [
         "active",
@@ -68,14 +68,14 @@
     },
     "recordStats": {
       "type": "boolean",
-      "title": "Record a decision ledger",
+      "title": "Record a decision log",
       "description": "Append one JSONL line per classification (labels, numbers, hashes — never the prompt text) under <config root>/jao/stats.jsonl, for /jao stats and offline analysis",
       "default": false
     },
     "ledgerPath": {
       "type": "string",
-      "title": "Ledger file path",
-      "description": "Where the ledger is written; empty uses <config root>/jao/stats.jsonl",
+      "title": "Log file path",
+      "description": "Where the log is written; empty uses <config root>/jao/stats.jsonl",
       "default": ""
     },
     "breakerLimit": {

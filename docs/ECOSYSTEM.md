@@ -58,7 +58,7 @@
 - **shadow 모드**: jev-skill-router·OMC·JevAgentHarness 는 "동작을 바꾸지 않고 로그만" 모드를 기본 또는 옵션으로 둔다.
 - **캐시 비용을 돈으로 계산한 전환 게이트**: jcm-router `switchPaysOff`, jevonian 의 캐시 전환 페널티, gargpratyush 의 "캐시 낭비 큰 하향 거부".
 - **안전 장치**: 전환 횟수 상한·안정 턴(Jev-Auto-Router), 크래시 3회 후 passthrough(jcm-router), 실패 시 effort 복원과 지수 쿨다운(claude-system1).
-- **결정 원장**: 프롬프트 해시·길이·질문 문구 해시(jev-skill-router), 추가 전용 영수증 + 로컬 대시보드(JevRouter), `/effort-ledger` 수락률(spending-effort).
+- **결정 기록**: 프롬프트 해시·길이·질문 문구 해시(jev-skill-router), 추가 전용 영수증 + 로컬 대시보드(JevRouter), `/effort-ledger` 수락률(spending-effort).
 - **증거 기반 재결정**: jev-opus 는 도구 에러·테스트 실패를 보고 effort 를 올리고, 긍정 증거 없이는 내리지 않는다.
 - **위치 편향 제거**: decision-router 의 순서 뒤집은 choice 평균 (jev_sim 의 `KC_JEV_ORDER_CHECK` 와 같은 아이디어인데 JAO 에는 아직 없다).
 - **임계값 자동 보정**(spending-effort-with-jev) 과 **질문 린트**(tenbin).
@@ -68,11 +68,11 @@
 | 순위 | 제안 | 근거(출처) | 비용 | 메모 |
 |---|---|---|---|---|
 | **P0-1** | `mode: shadow / active / off` 옵션. shadow 는 분류·결정·로그만 하고 힌트·effort 를 적용하지 않는다 | jev-skill-router, OMC, JevAgentHarness | 작음(훅 분기) | D-004 "측정 전에는 주장하지 않는다"와 맞물림. 첫 1주 기본값 후보 |
-| **P0-2** | 결정 원장에 **질문 세트 해시·정책 버전·프롬프트 해시·길이** 를 남긴다. 사용자 텍스트는 저장하지 않음 | jev-skill-router, JevRouter 영수증 | 작음 | MEASUREMENT 단계 1 의 `stats.jsonl` 스키마에 반영 |
+| **P0-2** | 결정 기록에 **질문 세트 해시·정책 버전·프롬프트 해시·길이** 를 남긴다. 사용자 텍스트는 저장하지 않음 | jev-skill-router, JevRouter 영수증 | 작음 | MEASUREMENT 단계 1 의 `stats.jsonl` 스키마에 반영 |
 | **P0-3** | 서브에이전트 라우팅 안전 장치: 같은 턴 전환 상한 1회, resume 된 에이전트는 모델 유지, Jev 연속 실패 3회면 그 세션은 passthrough | Jev-Auto-Router, jcm-router | 작음 | 비대칭 임계값 위에 얹는 규칙 |
 | **P1-1** | **저신뢰(kind 신뢰도 < 0.6)일 때만** 옵션 순서를 뒤집어 두 번째 호출 후 확률 평균 | decision-router, jev_sim `KC_JEV_ORDER_CHECK` | 호출 비용 2배는 경계 사례에만 | "git rebase vs merge"(0.50) 같은 사례가 대상 |
 | **P1-2** | tenbin 린터를 `spec/intents.ko.json`·`en` 에 돌리고 결과를 `eval/` 에 기록 | tenbin | 0(오프라인) | 복합 질문·state 경로 누락 점검 |
-| **P1-3** | 힌트 번복률로 **임계값 자동 보정**(옵트인). 번복이 잦은 kind 의 `delegateWhen` 임계값을 올림 | spending-effort-with-jev | 중간 | P0-2 원장이 전제 |
+| **P1-3** | 힌트 번복률로 **임계값 자동 보정**(옵트인). 번복이 잦은 kind 의 `delegateWhen` 임계값을 올림 | spending-effort-with-jev | 중간 | P0-2 결정 기록이 전제 |
 | **P1-4** | 증거 기반 재결정의 실패 기준 후보: "같은 턴에서 도구 오류 2회 이상 또는 테스트 실패 보고" → 서브에이전트 effort 한 단계 상향, 하향은 통과 증거가 있을 때만 | jev-opus | 중간 | **D-003 보류의 재검토 입력**. 기준이 정의됐으므로 측정 후 판단 |
 | **P2-1** | jev-style 을 `typesafeBaseUrl` 호환 서버로 스모크 테스트하고, 통과하면 "로컬 서버 사용법" 문서 추가. 정확도 차이(64 vs 87%)만큼 임계값 재보정 | jev-style | 중간 | D-002 는 유지(플러그인 밖) |
 | **P2-2** | 병용 가이드: jev-pruner(도구 출력 축소), lossless/fast-jev-compaction(압축) 과 JAO 를 함께 쓸 때의 역할 분담. OMC 와는 충돌 가능 명시 | 각 README | 문서만 | |

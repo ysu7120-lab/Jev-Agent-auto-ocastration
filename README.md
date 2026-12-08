@@ -206,7 +206,7 @@ flowchart LR
 - **주제가 바뀌면 새 세션 제안을 받아 주세요.** 긴 세션에 섞인 다른 주제가 컨텍스트를 흐리는 것이 긴 세션의 가장 큰 성능 저하 원인입니다. 자세한 동작은 「오케스트레이션」 절.
 - **어려운 질문은 그냥 하세요.** 가드가 메인 모델을 지키므로 분석·설계 질문에서 모델이 내려가지 않습니다. fable 메인에서 분석을 더 깊게 위임하고 싶으면 `apexEnabled: true` 로 fable expert 위임을 켜세요.
 - **sonnet 메인 사용자**는 expert 위임으로 어려운 분석 턴의 품질을 opus 수준으로 올리면서 메인 컨텍스트를 절반 이하로 유지할 수 있습니다.
-- **처음에는 관찰부터.** `mode: "shadow"` 와 `recordStats: true` 로 결정만 기록하고 `/jao stats` 로 전환·복귀·위임 횟수를 본 뒤 켜세요. 원장(`~/.claude/jao/stats.jsonl`)에 프롬프트 원문은 저장되지 않습니다.
+- **처음에는 관찰부터.** `mode: "shadow"` 와 `recordStats: true` 로 결정만 기록하고 `/jao stats` 로 전환·복귀·위임 횟수를 본 뒤 켜세요. 결정 기록(`~/.claude/jao/stats.jsonl`)에 프롬프트 원문은 저장되지 않습니다.
 - **이전 동작(메인 모델 불변, effort 만 조절)** 이 필요하면 `routeMainModel: false`.
 
 ## 저장소 구성
