@@ -161,14 +161,14 @@ JAO 가 모델 라우터가 아니라 오케스트레이션인 이유는 **요�
 
 분류가 확실하지 않은 턴(결정 없음)은 **직전 턴의 낮은 모델을 유지** 합니다(§5 10b). 하한은 sonnet 이고, 조금이라도 어려울 수 있는 질문(depth ≥ 1.0)은 메인 모델로 돌아갑니다. 낮은 모델에서 메인 모델로 돌아오는 턴은 그동안 쌓인 증분을 메인 모델 단가로 캐시에 다시 쓰므로, 불필요한 복귀를 줄이는 것이 절약의 핵심입니다.
 
-| 상황 (fable 메인) | 이번 턴 모델 |
-|---|---|
-| '안녕', 간단한 질문 | haiku |
-| 폴더 안 값 하나 찾기 | haiku |
-| 문서 한 군데 고치기 | sonnet |
-| 원인 분석·설계 논의 | fable 유지 |
-| 직전 턴 haiku, 이번 턴 분류 불확실, 쉬움 | sonnet 유지 |
-| 직전 턴 sonnet, 분류 불확실, 어려울 수 있음 | fable 복귀 |
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/model-switch-dark.svg" />
+    <img src="docs/assets/model-switch-light.svg" alt="fable 메인에서 턴마다 정해지는 모델: 간단한 질문은 haiku, 문서 한 군데 수정은 sonnet, 원인 분석·설계는 fable 유지. 분류가 불확실하면 직전 낮은 모델을 유지하고(haiku에서 쉬우면 sonnet), 어려울 수 있으면 fable로 복귀한다." width="771" />
+  </picture>
+</p>
+
+<sub>fable 메인 기준입니다. 분류가 확실한 턴은 위 규칙대로, 불확실한 턴은 직전 턴의 낮은 모델을 이어 갑니다.</sub>
 
 ### 2. 메인 컨텍스트 보호: 읽기는 밖에서
 
