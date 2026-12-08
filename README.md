@@ -31,14 +31,16 @@
 데스크톱 앱: 프롬프트 옆 **+** → **Plugins** → **Add marketplace** 에 `ysu7120-lab/Jev-Agent-auto-ocastration` → **Add plugin**.
 개발 중이라면 `claude --plugin-dir plugins/jao-orchestrator`.
 
-설정은 `~/.claude/settings.json` 의 `pluginConfigs` 에 둡니다(마켓플레이스 설치 시 키는 `jao-orchestrator@jao`, `--plugin-dir` 는 `jao-orchestrator`):
+설정은 `~/.claude/settings.json` 의 `pluginConfigs` 아래 **`options`** 에 둡니다(마켓플레이스 설치 시 키는 `jao-orchestrator@jao`, `--plugin-dir` 는 `jao-orchestrator`):
 
 ```json
 {
   "pluginConfigs": {
     "jao-orchestrator@jao": {
-      "typesafeApiKey": "<console.typesafe.ai 에서 발급>",
-      "locale": "ko"
+      "options": {
+        "typesafeApiKey": "<console.typesafe.ai 에서 발급>",
+        "locale": "ko"
+      }
     }
   }
 }
@@ -136,7 +138,7 @@ flowchart LR
 
 | 요청 성격 (kind) | 기본 배치 | 담당 | 예 |
 |---|---|---|---|
-| `chat` 잡담·인사 | 메인, haiku · effort low | — | "고마워!" |
+| `chat` 대화·인사 | 메인, haiku · effort low | — | "고마워!" |
 | `lookup` 사실 하나 | 메인, haiku · low (많이 찾아야 하면 scout) | scout | "VLOOKUP 쓰는 법" |
 | `edit` 국소 수정·번역·요약 | 메인, sonnet (여러 파일이면 worker/writer) | worker / writer | "이 문단 영어로" |
 | `build` 새로 만들기 | 많이 읽어야 하면 **서브에이전트 위임**, 아니면 메인 sonnet | worker (글이면 writer) | "이메일 인증 기능 추가해줘" |
@@ -215,7 +217,7 @@ spec/                         표준 (하네스 독립)
   intents.ko.json / .en.json  Jev 질문 세트: 분류의 정의 (한국어 기본, 어미 단서 포함 · 영어 세트 동일 구조)
   routing-policy.default.json 기본 라우팅 정책: 결정의 정의 (0.4.0)
   vectors.json                준수 벡터 50개: 어떤 구현이든 통과해야 함
-plugins/jao-orchestrator/     Claude Code 참조 구현 (준수 레벨 L2, 0.8.0)
+plugins/jao-orchestrator/     Claude Code 참조 구현 (준수 레벨 L2, 0.8.1)
   .claude-plugin/plugin.json  매니페스트: 옵션과 기본값
   hooks/                      policy.ts(결정) · jev.ts(API) · jao-orchestrator.tsx(훅) · ui-text.ts(사용자용 문구) · generated.ts(spec 생성물)
   agents/                     scout · worker · expert · writer

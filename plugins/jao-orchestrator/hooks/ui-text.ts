@@ -22,7 +22,7 @@ export type DecisionView = Pick<
 /** The work's nature in a word a person recognises. */
 export function kindLabel(kind: Kind, locale: Locale): string {
   const ko: Record<Kind, string> = {
-    chat: '잡담',
+    chat: '대화',
     lookup: '질문',
     edit: '수정',
     build: '만들기',
