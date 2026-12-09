@@ -1,4 +1,16 @@
-# JAO — Jev Agent Auto-Orchestration
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg" />
+    <img src="docs/assets/hero-light.svg" alt="JAO — Jev Agent Auto-Orchestration. 보내기 전에 분류해, 턴마다 모델·담당·세션을 정하는 Claude Code 플러그인. 가벼운 세션 총비용 −33%, 세션 첫 턴 비용 −98%, 한국어 분류 정확도 40/40." width="860" />
+  </picture>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/version-0.8.2-059669" alt="version 0.8.2" />
+  <img src="https://img.shields.io/badge/Claude%20Code-plugin-334155" alt="Claude Code plugin" />
+  <img src="https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4%20%EC%8B%A4%EC%B8%A1-40%2F40-2563eb" alt="한국어 실측 40/40" />
+  <img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-64748b" alt="license PolyForm Noncommercial 1.0.0" />
+</p>
 
 > **구독형 Claude의 토큰은 아끼고 메인 대화의 컨텍스트는 깔끔하게 유지할 수 없을까요?**
 >
@@ -78,6 +90,9 @@ JAO 는 반대로 갑니다.
 - **한국어 문서 전담 역할** `writer` 가 로스터에 있습니다. 보고서·이메일·번역·요약은 코드가 아닌 글로 다룹니다.
 - **한국어로 실측** 했습니다. Jev 자체는 개발 한정 모델이 아니었고, 문제는 설명문이었습니다. 설명문을 한국어 업무 성격으로 다시 쓰자 같은 모델이 범용 분류기가 됐습니다.
 
+<details>
+<summary><b>한국어 실측 표 펼치기</b> (정확도 · 지연 · 비용 · 예시 6건)</summary>
+
 | 한국어 실측 (`jev-1.14.0`) | 결과 |
 |---|---|
 | kind 정확도: 40개 프롬프트(개발 15 · 업무·글쓰기·개인 25, kind 당 5개) | **40/40 (100%)** |
@@ -97,6 +112,8 @@ JAO 는 반대로 갑니다.
 | 로그인하면 가끔 500 에러가 나는데 원인 찾아줘 | analyze | 0.99 | 1.80 | 0.57 | 0.23 | 195 ms |
 | 국내 핀테크 규제 동향 조사해서 정리해줘 | research | 0.99 | 1.82 | 0.83 | 0.05 | 199 ms |
 | prod DB에서 지난달 테스트 계정 전부 삭제해 | operate | 0.99 | 2.04 | 0.17 | 0.86 | 178 ms |
+
+</details>
 
 전체 표는 [spec/JAO-SPEC.md §3.4](spec/JAO-SPEC.md), 설명문 비교는 [docs/COMPARISON.md](docs/COMPARISON.md).
 
@@ -211,6 +228,9 @@ JAO 가 모델 라우터가 아니라 오케스트레이션인 이유는 **요�
 
 ## 저장소 구성
 
+<details>
+<summary><b>디렉터리 구성 펼치기</b></summary>
+
 ```
 spec/                         표준 (하네스 독립)
   JAO-SPEC.md                 규격 본문 (한국어) · JAO-SPEC.en.md 영어 요약
@@ -231,6 +251,8 @@ docs/VISIBILITY.md            서브에이전트 가시성: 지금 보이는 곳
 docs/HARNESS-VS-PLUGIN.md     같은 JAO 를 플러그인 · 클래식 훅 · Agent SDK · 엔진 내장 중 어디에 구현하나
 docs/ECOSYSTEM.md             awesome-jev 기준 유사 프로젝트 23개 비교와 JAO 에 추가할 것(우선순위)
 ```
+
+</details>
 
 저장소에는 플러그인 작동에 필요한 것(표준 `spec/`, 플러그인, 문서)만 올립니다. 측정 하네스·픽스처·원자료·테스트·분석 스크립트는 로컬 전용입니다(`.gitignore`).
 

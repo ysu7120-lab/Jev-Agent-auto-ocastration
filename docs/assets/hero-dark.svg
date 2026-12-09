@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 300" width="860" height="300" role="img" lang="ko" aria-labelledby="t d">
+<title id="t">JAO — Jev Agent Auto-Orchestration</title>
+<desc id="d">한국어 요청을 보내기 전에 분류해 턴마다 모델·담당·세션을 정하는 Claude Code 플러그인. 가벼운 세션 총비용 −33%, 세션 첫 턴 비용 −98%, 한국어 분류 정확도 40/40.</desc>
+<style>text{font-family:'Pretendard','Apple SD Gothic Neo','Noto Sans KR','Noto Sans CJK KR','Malgun Gothic',-apple-system,'Segoe UI',sans-serif}</style>
+<defs><pattern id="g" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#1e293b" stroke-width="1"/></pattern></defs>
+<rect width="860" height="300" rx="16" fill="#0f172a"/>
+<rect width="860" height="300" rx="16" fill="url(#g)"/>
+<rect x="40" y="30" width="196" height="28" rx="14" fill="#1e293b" stroke="#334155"/>
+<circle cx="58" cy="44" r="4" fill="#34d399"/>
+<text x="72" y="49" font-size="13" font-weight="600" fill="#e2e8f0">Claude Code 플러그인</text>
+<text x="38" y="118" font-size="60" font-weight="800" fill="#f1f5f9" letter-spacing="-1">JAO</text>
+<text x="182" y="94" font-size="18" font-weight="600" fill="#94a3b8">Jev Agent Auto-Orchestration</text>
+<text x="182" y="120" font-size="19" font-weight="600" fill="#e2e8f0">보내기 전에 분류해, 턴마다 모델·담당·세션을 정합니다</text>
+<rect x="40" y="168" width="248" height="112" rx="12" fill="#020617" stroke="#334155"/>
+<rect x="40" y="186" width="4" height="76" rx="2" fill="#34d399"/>
+<text x="62" y="220" font-size="40" font-weight="800" fill="#34d399" letter-spacing="-0.5">−33%</text>
+<text x="62" y="246" font-size="15" font-weight="700" fill="#e2e8f0">가벼운 세션 총비용</text>
+<text x="62" y="266" font-size="12.5" fill="#94a3b8">인사·질문·간단한 수정, fable 대비</text>
+<rect x="306" y="168" width="248" height="112" rx="12" fill="#020617" stroke="#334155"/>
+<rect x="306" y="186" width="4" height="76" rx="2" fill="#34d399"/>
+<text x="328" y="220" font-size="40" font-weight="800" fill="#34d399" letter-spacing="-0.5">−98%</text>
+<text x="328" y="246" font-size="15" font-weight="700" fill="#e2e8f0">세션 첫 턴 비용</text>
+<text x="328" y="266" font-size="12.5" fill="#94a3b8">$0.21 → $0.003, 첫 턴은 haiku</text>
+<rect x="572" y="168" width="248" height="112" rx="12" fill="#020617" stroke="#334155"/>
+<rect x="572" y="186" width="4" height="76" rx="2" fill="#60a5fa"/>
+<text x="594" y="220" font-size="40" font-weight="800" fill="#60a5fa" letter-spacing="-0.5">40/40</text>
+<text x="594" y="246" font-size="15" font-weight="700" fill="#e2e8f0">한국어 분류 정확도</text>
+<text x="594" y="266" font-size="12.5" fill="#94a3b8">업무 성격 8종, 분류 약 190 ms</text>
+</svg>
