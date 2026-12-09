@@ -1,5 +1,5 @@
 ---
-name: jao
+name: jao-protocol
 description: JAO(Jev Agent Auto-Orchestration) 오케스트레이션 프로토콜. 프롬프트 옆에 숨은 `[JAO]` 라우팅 힌트가 붙어 있을 때, 서브에이전트에 일을 위임하거나 위임 결과를 사용자에게 전달할 때, 사용자가 토큰 절약·모델 라우팅·서브에이전트 분배·컨텍스트 보호·"이건 가벼운 모델로 해"·"메인 대화 안 흐리게" 같은 말을 할 때 반드시 이 스킬을 따른다. 힌트가 없어도 작업을 나눠야 하는 상황이면 §6의 수동 분류표로 같은 규칙을 적용한다. Use this whenever a [JAO] hint is present, whenever you delegate to a subagent, and whenever the user mentions token saving, model routing, subagent delegation or protecting the main context.
 ---
 

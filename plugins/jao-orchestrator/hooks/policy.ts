@@ -299,6 +299,33 @@ export function stickyMainModel(answers: Answers | null, current: Current, polic
   return policy.tiers[tier]
 }
 
+/**
+ * Whether a submission is somebody's request, by where it came from. A
+ * background task's notification and an observer's report are deliveries, not
+ * requests (D-017). An origin this build does not know is treated as a request,
+ * which is what every origin was before.
+ */
+export function isRequestOrigin(kind: string | undefined): boolean {
+  return kind !== 'task-notification' && kind !== 'observer' && kind !== 'observer-activity'
+}
+
+/**
+ * D-017: the main model of a turn nobody asked for (a notification). It
+ * continues the model the previous turn ran on when that is below the
+ * session's own; otherwise null, and the turn runs as the engine built it.
+ * Unlike §5 10b there is no depth test and no floor: the previous turn's
+ * decision already chose that model for this piece of work.
+ */
+export function continuedMainModel(current: Current, policy: Policy): string | null {
+  if (!policy.main.routeModel) return null
+  const order = policy.tierOrder
+  const base = tierOfModel(current.mainModel, policy)
+  const prev = tierOfModel(current.prevMainModel, policy)
+  if (base === null || prev === null) return null
+  if (order.indexOf(prev) >= order.indexOf(base)) return null
+  return policy.tiers[prev]
+}
+
 const f2 = (value: number | null): string => (value === null ? 'n/a' : value.toFixed(2))
 const f1 = (value: number | null): string => (value === null ? 'n/a' : value.toFixed(1))
 
@@ -316,7 +343,7 @@ export function summaryLine(decision: Decision): string {
  * The text is a recommendation on purpose: the model may decline it with a
  * one-line reason. That is the safety net for a misclassification.
  */
-export function hintText(decision: Decision, locale: Locale, policy: Policy, includeInline = false): string | null {
+export function hintText(decision: Decision, locale: Locale, policy: Policy, includeInline = false, afterDelegate = false): string | null {
   const ko = locale === 'ko'
   const lines = [`[JAO] ${summaryLine(decision)}`]
   const max = policy.handback.maxLines
@@ -362,6 +389,14 @@ export function hintText(decision: Decision, locale: Locale, policy: Policy, inc
             ? `배치: inline (effort=${decision.effort}) — 되돌리기 어려운 실행으로 분류됨(risky ${f2(decision.raw.risky)}). 실행 전에 무엇이 바뀌는지와 되돌릴 방법을 밝히고 사용자의 명시적 확인을 받으세요. 서브에이전트에 위임하지 마세요.`
             : `placement: inline (effort=${decision.effort}) — classified as hard-to-reverse execution (risky ${f2(decision.raw.risky)}). Before acting, state what changes and how to undo it, and get the user's explicit confirmation. Do not delegate it.`,
         )
+      } else if (afterDelegate) {
+        // The previous request's hint told the model to delegate and is still
+        // in the conversation; without a word here the model keeps following it.
+        lines.push(
+          ko
+            ? `배치: inline (effort=${decision.effort}) — 이번 요청은 이 대화에서 직접 처리하세요. 앞선 요청에 붙었던 위임 지침은 그 요청에만 해당하며 이번 요청에는 적용되지 않습니다. 서브에이전트에 넘기지 마세요.`
+            : `placement: inline (effort=${decision.effort}) — handle this request here yourself. The delegation guidance attached to an earlier request applied to that request only, not to this one. Do not hand it to a subagent.`,
+        )
       } else if (!includeInline) {
         return null
       } else {
@@ -406,6 +441,20 @@ export function bareCommand(text: string): boolean {
 }
 
 /**
+ * Whether a user-role row is something the person asked, as opposed to what
+ * the engine writes in that role: a slash command's wrapper, a skill's body,
+ * a system reminder, a task notification, a command's output. Those are not
+ * requests, and comparing a question with them makes it look off-topic.
+ */
+export function isTypedRequest(text: string): boolean {
+  const t = text.trimStart()
+  if (/^<[a-z][a-z0-9-]*[\s>]/i.test(t)) return false
+  if (t.startsWith('Base directory for this skill:')) return false
+  if (t.startsWith('[Request interrupted')) return false
+  return true
+}
+
+/**
  * The `recent` state for the continuity question: the user's last `count`
  * requests, newest first, each cut to `chars` characters. Rows that only
  * carry tool results are not requests and are skipped.
@@ -422,6 +471,7 @@ export function recentFrom(
     const text = row.text.trim()
     if (!text) continue
     if (row.toolResults && row.toolResults.length > 0 && !text) continue
+    if (!isTypedRequest(text)) continue
     texts.push(text.length > chars ? `${text.slice(0, chars)}…` : text)
   }
   return texts.slice(-count).reverse()

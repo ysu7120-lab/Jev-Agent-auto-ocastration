@@ -63,7 +63,7 @@ JAO 질문 세트로 한국어 40건(개발 15, 업무·글쓰기·개인 25)을
 | 서브에이전트 effort | 설정 안 함 | tool.call(Agent) 로 설정 |
 | 모델에 전달되는 지시 | 없음 | prompt.submit `context` 블록 — 위임·확인·세션 권고 힌트 |
 | 역할 로스터 | 없음 | scout / worker / expert / writer (agents/*.md) |
-| 프로토콜 교육 | 없음 | skills/jao/SKILL.md — 브리프·핸드백 형식 |
+| 프로토콜 교육 | 없음 | skills/jao-protocol/SKILL.md — 브리프·핸드백 형식 |
 | 컨텍스트 보호 | 없음 | heavy → 위임, continuity → 세션/격리, 핸드백 15줄 상한 |
 | 티어 | fast/balanced/deep → haiku/sonnet/opus(고정 ID 매핑) | fast/balanced/deep/apex → haiku/sonnet/opus/fable(별칭, apex 기본 off) |
 | 백엔드 | TypeSafe · Vercel AI Gateway · 내장 분류기 | TypeSafe · 내장 분류기 (Gateway 는 신뢰도가 없어 제외) |

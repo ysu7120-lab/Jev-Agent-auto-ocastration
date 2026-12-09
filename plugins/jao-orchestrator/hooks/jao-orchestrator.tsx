@@ -34,8 +34,9 @@
  * of labels and numbers (never the user's text) to a JSONL ledger under the
  * Claude config folder, so decisions can be audited and thresholds tuned.
  *
- * Safeguards: the main loop's model is never changed by default (switching
- * models mid-session invalidates the prompt cache); a classifier that fails
+ * Safeguards: the main loop's model changes only downwards, never on a deep
+ * turn, and an undecided turn keeps the previous lower model (D-013, D-015;
+ * `routeMainModel: false` leaves the model alone); a classifier that fails
  * `breakerLimit` times in a row is not called again this session
  * (passthrough); an Agent call's input is never rewritten (auto mode refuses
  * a call whose input a hook changed) and only roster agents are routed; a
@@ -57,6 +58,8 @@ import { DEFAULT_BASE_URL, DEFAULT_MODEL, averageAnswers, builtinAnswers, endpoi
 import {
   KINDS,
   bareCommand,
+  continuedMainModel,
+  isRequestOrigin,
   breaker,
   decide,
   describeDecision,
@@ -90,7 +93,7 @@ import type { AgentNote } from './ui-text'
 const TAG = '[jao]'
 const ROSTER_PREFIX = 'jao-orchestrator:'
 /** The plugin's own version (plugin.json); SPEC_VERSION is the standard's. */
-const PLUGIN_VERSION = '0.8.4'
+const PLUGIN_VERSION = '0.8.5'
 const CONTEXT_CHARS = 160
 /** How much of the assistant's last message goes out as `state.offer` on a short approval (D-011). */
 const OFFER_CHARS = 300
@@ -105,6 +108,8 @@ const bandNumbers = atom({ plugin: 'jao-orchestrator', key: 'bandNumbers' } as c
 const BAND_HIDDEN_KEY = 'jao.bandHidden'
 /** §5 10b input: the previous turn's main model, kept with the conversation (each `-p --resume` turn is a new process). */
 const PREV_MAIN_MODEL = { plugin: 'jao-orchestrator', key: 'prevMainModel' } as const
+/** Whether the previous request's hint sent the work elsewhere, kept with the conversation like the model above. */
+const PREV_HINT_AWAY = { plugin: 'jao-orchestrator', key: 'prevHintAway' } as const
 
 interface Config {
   /** Resolved backend; `resolveBackend` may lift `builtin` to `typesafe` from the environment. */
@@ -164,6 +169,8 @@ interface State {
   agentNotes: Map<string, AgentNote>
   /** The model a roster Agent call's spawn is to run on, by the call's prompt (tool.call → agent.spawn). */
   subagentCache: Map<string, string>
+  /** The turn about to start was not asked by a person (a background task's notification): it continues the previous turn's model (D-017). */
+  continuation: boolean
   breaker: ReturnType<typeof breaker>
   /** The ledger file once its folder is known; '' until resolved, null when unavailable. */
   ledgerFile: string | null
@@ -171,6 +178,8 @@ interface State {
   mainModel: string | null
   /** The model the previous turn actually ran on, after any §5 10a/10b change; null before the first turn (§5 10b input). */
   prevMainModel: string | null
+  /** The last hint told the model to delegate or open a session; null until read from the conversation. */
+  prevHintAway: boolean | null
   /** The last prompt's classifier answers, kept for an undecided turn's §5 10b check; cleared once the turn consumes them. */
   lastAnswers: Answers | null
   /** The question the assistant asked at the end of the last turn (desktop wrap-up ask + button labels); preferred `state.offer` for a short approval (D-011). */
@@ -432,6 +441,25 @@ async function notePrevMainModel($: EngineInterface, state: State, model: string
     // a state write that fails never touches routing
   }
 }
+/** Whether a delegation hint is still the last word in the conversation: memory first, else the value kept with it. */
+async function readPrevHintAway($: EngineInterface, state: State): Promise<boolean> {
+  if (state.prevHintAway !== null) return state.prevHintAway
+  try {
+    const { value } = await $.state.get(PREV_HINT_AWAY)
+    return value === true
+  } catch {
+    return false
+  }
+}
+async function notePrevHintAway($: EngineInterface, state: State, away: boolean): Promise<void> {
+  if (state.prevHintAway === away) return
+  state.prevHintAway = away
+  try {
+    await $.state.set(PREV_HINT_AWAY, away, { lasts: 'transcript' })
+  } catch {
+    // a state write that fails never touches routing
+  }
+}
 async function readOffer($: EngineInterface, state: State): Promise<string | null> {
   if (state.lastOffer) return state.lastOffer
   try {
@@ -582,10 +610,12 @@ export const register: Register = (on, options) => {
     recentDecisions: [],
     agentNotes: new Map(),
     subagentCache: new Map(),
+    continuation: false,
     breaker: breaker(config.breakerLimit),
     ledgerFile: '',
     mainModel: null,
     prevMainModel: null,
+    prevHintAway: null,
     lastAnswers: null,
     lastOffer: null,
   }
@@ -599,8 +629,11 @@ export const register: Register = (on, options) => {
         description: 'JAO router: status, on, off, last decisions, stats, band',
         argumentHint: '[status|on|off|last|stats|band]',
       })
-    } catch {
-      // an engine without command registration still routes
+    } catch (error) {
+      // An engine without command registration, or one that refuses the name,
+      // still routes; say so once, since /jao would otherwise go to the model
+      // as a prompt with no sign of why.
+      if (config.logDecisions) $.ui.log(`${TAG} /jao is not available in this session: ${String(error)}`)
     }
     await resolveBackend($, config, state)
     announce($, config, state)
@@ -642,10 +675,23 @@ export const register: Register = (on, options) => {
     await resolveBackend($, config, state)
     announce($, config, state)
     if (!(await isEnabled($, config, state))) return next(e)
-    // A slash command runs its own skill; a meta delivery is not the user's
-    // request; an empty text has nothing to classify. None of them is routed,
-    // and the null put keeps an earlier prompt's decision from reaching them.
-    if (e.command || e.isMeta || !e.text.trim() || bareCommand(e.text)) {
+    // A delivery is not a request (D-017): a background task's notification,
+    // an observer's report, or any prompt the person did not type (`isMeta`:
+    // a subagent's report arrives that way in `claude -p`). Classifying it
+    // spends a classifier call and routes the turn on the delivery's wording.
+    // Delivered into a running turn it changes nothing; starting a turn of its
+    // own, that turn continues the previous turn's model.
+    if (!isRequestOrigin(e.origin?.kind) || e.isMeta) {
+      if (e.turnId) return next(e)
+      state.lastAnswers = null
+      state.continuation = true
+      pending.put(null)
+      return next(e)
+    }
+    // A slash command runs its own skill; an empty text has nothing to
+    // classify. Neither is routed, and the null put keeps an earlier prompt's
+    // decision from reaching them.
+    if (e.command || !e.text.trim() || bareCommand(e.text)) {
       state.lastAnswers = null
       pending.put(null)
       return next(e)
@@ -684,7 +730,11 @@ export const register: Register = (on, options) => {
       // the band is a display; a state write that fails never touches routing
     }
 
-    const hint = active && decision && config.injectHints ? hintText(decision, config.locale, config.policy, config.hintInline) : null
+    // A delegation hint stays in the conversation; the next request that is to
+    // be handled here says so, or the model keeps delegating (D-017).
+    const afterDelegate = active && config.injectHints && decision?.placement === 'inline' ? await readPrevHintAway($, state) : false
+    const hint = active && decision && config.injectHints ? hintText(decision, config.locale, config.policy, config.hintInline, afterDelegate) : null
+    if (active && config.injectHints) await notePrevHintAway($, state, decision ? decision.placement !== 'inline' : state.prevHintAway === true)
     if (config.recordStats) {
       await appendLedger($, config, state, ledgerRow({
         now: startedAt, mode: config.mode, provider: config.provider, specHash: config.specHash,
@@ -708,6 +758,8 @@ export const register: Register = (on, options) => {
     }
 
     const decision = pending.take()
+    const continuation = state.continuation
+    state.continuation = false
     if (state.appliedTurnId !== e.turnId) state.lastOffer = null
     state.appliedTurnId = e.turnId
     state.applied = null
@@ -721,8 +773,10 @@ export const register: Register = (on, options) => {
     if (!decision) {
       // §5 10b (D-015): an undecided turn right after a switch-down keeps the lower model
       // instead of returning to the main's and rewriting its whole cache.
-      const prev = sticky ? await readPrevMainModel($, state) : null
-      const keep = stickyMainModel(state.lastAnswers, { mainModel: e.model, prevMainModel: prev }, config.policy)
+      const prev = sticky || continuation ? await readPrevMainModel($, state) : null
+      const keep = continuation
+        ? continuedMainModel({ mainModel: e.model, prevMainModel: prev }, config.policy)
+        : stickyMainModel(state.lastAnswers, { mainModel: e.model, prevMainModel: prev }, config.policy)
       state.lastAnswers = null
       if (!keep) {
         await notePrevMainModel($, state, e.model ?? null, sticky)
@@ -731,7 +785,7 @@ export const register: Register = (on, options) => {
       state.applied = { model: keep }
       await notePrevMainModel($, state, keep, sticky)
       if (config.logDecisions) {
-        say($, config, mainLoopText({ model: keep }, config.locale), `main loop → model ${keep} (undecided turn keeps the previous turn's model, §5 10b)`)
+        say($, config, mainLoopText({ model: keep }, config.locale), `main loop → model ${keep} (${continuation ? "a notification turn continues the previous turn's model, D-017" : "undecided turn keeps the previous turn's model, §5 10b"})`)
       }
       return yield* next({ ...e, model: keep })
     }

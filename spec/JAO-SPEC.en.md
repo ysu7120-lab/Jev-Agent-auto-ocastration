@@ -15,7 +15,7 @@ The standard is harness-independent; `plugins/jao-orchestrator/` is the Claude C
 
 | Term | Meaning |
 |---|---|
-| main session | The loop the user talks to. Its model is never swapped mid-session (prompt cache). |
+| main session | The loop the user talks to. Its model changes only downwards on light turns (§5 10a–10b, §7); never with `main.routeModel` off. |
 | kind | The nature of the work, 8 classes (§3). Not the topic. |
 | depth | How much step-by-step reasoning is needed, 0–3. |
 | placement | `inline` (main handles it) · `delegate` (subagent, wait) · `background` (background subagent) · `session` (recommend a new session). |
@@ -133,6 +133,8 @@ An implementation is "JAO policy conformant" when it passes every case in `vecto
 **6.2 Brief (main → subagent).** Goal (one sentence) · context (only the facts needed; files as paths) · completion criteria · return format (≤ 15 lines: result / changes or evidence / verification / open items). Never the whole conversation.
 
 **6.5 Coexistence.** §5 11 and §6.2–6.3 apply to the roster (`P.roles`) only. An implementation never changes the model or effort of an agent defined by the person, the project, another plugin or another harness, and never rewrites a tool call's input (a reviewer that saw the original may refuse the call). An agent that defines its own output format is briefed without the return format and its result is relayed as is; general-purpose agents with no format of their own keep §6.2–6.3.
+
+**6.6 Turns nobody asked for.** A delivery that is not a person's request (a background task's notification, a subagent's report, an observer's report) is not classified. When it starts a turn, that turn continues the model the previous turn ran on, if that is below the main model and `main.routeModel` is on.
 
 **6.3 Handback (subagent → main).** ≤ 15 lines, paths over content; the main model rewrites it in its own words and never pastes the subagent's reasoning into the main context. Option `P.handback.relayVerbatim` (off by default): a handback within the cap that is fit for the user as is is relayed verbatim under a one-line lead-in, saving main output tokens; the hint's guidance changes accordingly.
 

@@ -2,7 +2,7 @@
 
 Claude Code mod that routes every request by **intent**, not by model name: it asks TypeSafe's Jev decision model six questions about the prompt (kind of work, reasoning depth, reading load, risk, prose vs code, topic continuity) and decides **where the work runs** (main loop, a roster subagent, a background subagent, or a new session), **on which model tier** and **at what effort**. It is the reference implementation of the [JAO standard](../../spec/JAO-SPEC.md) at conformance level L2, Korean-first with an English question set.
 
-**Why:** subscription users tend to run one top model for everything and run out of tokens, while off-topic questions and heavy reading dilute the main conversation. JAO keeps the main model on the conversation, sends heavy and off-topic work to cheaper subagents, caps what comes back to 15 lines, and never swaps the main model mid-session (that would invalidate the prompt cache).
+**Why:** subscription users tend to run one top model for everything and run out of tokens, while off-topic questions and heavy reading dilute the main conversation. JAO keeps the main model on the conversation, sends heavy and off-topic work to cheaper subagents, caps what comes back to 15 lines, and moves the main model down only on light turns (never on a deep turn, never upwards; `routeMainModel: false` keeps it fixed).
 
 ## What it does
 
@@ -17,7 +17,7 @@ Claude Code mod that routes every request by **intent**, not by model name: it a
 
 **Modes** (`mode`): `active` applies decisions; `shadow` classifies, logs and records every decision but changes nothing, so you can measure the router before trusting it; `off` does nothing. **Decision log** (`recordStats`): one JSONL line per classification under `<config root>/jao/stats.jsonl` with the question-set hash, policy version, prompt hash and length (never the text), the answers (kept also on turns that failed open under the confidence floor, so near-misses are visible), the decision, the sample count and whether a hint was attached; `/jao stats` summarises it. **Safeguards**: after `breakerLimit` consecutive classifier failures the router stops calling it for the session (`/jao on` resets); at most `maxSubagentRoutesPerTurn` non-roster Agent calls are reclassified per turn; a resumed agent keeps its model; the main model is never swapped.
 
-Ships four roster agents (`scout` haiku/low, `worker` sonnet/medium, `expert` opus/high, `writer` sonnet/medium for Korean writing) and the `jao` skill, which teaches the main model the delegation brief and hand-back protocol. The four roles are defaults: the policy's `roles` map defines the set (`roleWhen` picks a role by condition). Roster agents inherit MCP connector tools; `scout` may not write files, `expert` may create new files (analysis artifacts) but never change existing ones, `writer` has no shell, and all are told never to send, post or order through a connector (D-007, D-009).
+Ships four roster agents (`scout` haiku/low, `worker` sonnet/medium, `expert` opus/high, `writer` sonnet/medium for Korean writing) and the `jao-protocol` skill, which teaches the main model the delegation brief and hand-back protocol. The four roles are defaults: the policy's `roles` map defines the set (`roleWhen` picks a role by condition). Roster agents inherit MCP connector tools; `scout` may not write files, `expert` may create new files (analysis artifacts) but never change existing ones, `writer` has no shell, and all are told never to send, post or order through a connector (D-007, D-009).
 
 Everything fails open: a classifier error, a timeout or low confidence leaves the request untouched. The router never blocks a turn.
 
@@ -95,7 +95,7 @@ Options live under `pluginConfigs.<plugin id>.options` in `~/.claude/settings.js
 With the default `logStyle: plain`, each request gets one short line in the transcript: what kind of work JAO took it for and at what effort (or where it goes, when it leaves this conversation). The reasons stay in the band's `numbers` view. The band above the prompt reads a fuller sentence above the prompt, with `numbers` and `hide` buttons, and an Agent call's row carries a dim note about what the router did to it.
 
 ```
-JAO 0.8.4 · 준비 · Jev(typesafe) · 한국어 · active
+JAO 0.8.5 · 준비 · Jev(typesafe) · 한국어 · active
 JAO · 만들기 → worker 위임 (sonnet/high) · 0.2s
 JAO · 결정 적용: worker sonnet/high
 ```
@@ -105,7 +105,7 @@ JAO · 결정 적용: worker sonnet/high
 `logStyle: technical` writes the numbers line instead, the format of 0.1 to 0.3, and `both` writes the sentence with the numbers under it:
 
 ```
-[jao] JAO 0.8.4 ready · ko · typesafe (https://api.typesafe.ai/v1/systemone, jev-1.14.0 × 3 samples) · routing main effort, subagents, hints
+[jao] JAO 0.8.5 ready · ko · typesafe (https://api.typesafe.ai/v1/systemone, jev-1.14.0 × 3 samples) · routing main effort, subagents, hints
 [jao] kind=build(0.98) depth=2.0 heavy=0.82 risky=0.45 prose=0.10 continuity=0.91 → delegate worker (sonnet/high) · 190ms
 [jao] main loop → effort medium (build, delegate)
 [jao] jao-orchestrator:worker → sonnet/high (decision for this turn)
