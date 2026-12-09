@@ -90,7 +90,7 @@ import type { AgentNote } from './ui-text'
 const TAG = '[jao]'
 const ROSTER_PREFIX = 'jao-orchestrator:'
 /** The plugin's own version (plugin.json); SPEC_VERSION is the standard's. */
-const PLUGIN_VERSION = '0.8.3'
+const PLUGIN_VERSION = '0.8.4'
 const CONTEXT_CHARS = 160
 /** How much of the assistant's last message goes out as `state.offer` on a short approval (D-011). */
 const OFFER_CHARS = 300
@@ -293,7 +293,7 @@ async function resolveBackend($: EngineInterface, config: Config, state: State):
 
 /** Writes one transcript line in the configured style: the sentence, the technical line, or both. */
 function say($: EngineInterface, config: Config, plain: string, technical: string): void {
-  if (config.logStyle !== 'technical') $.ui.log(plain)
+  if (config.logStyle !== 'technical' && plain) $.ui.log(plain)
   if (config.logStyle !== 'plain') $.ui.log(config.logStyle === 'both' ? `  ${technical}` : `${TAG} ${technical}`)
 }
 
@@ -752,7 +752,14 @@ export const register: Register = (on, options) => {
       const what = [change.model && `model ${change.model}`, change.effort && `effort ${change.effort}`]
         .filter(Boolean)
         .join(', ')
-      say($, config, mainLoopText(change, config.locale), `main loop → ${what} (${decision.kind}, ${decision.placement})`)
+      // The decision line already says "(추론 high)" for a turn that stays here;
+      // an effort change that only repeats it is not said twice. The numbers
+      // line still has everything.
+      const shown = { ...change }
+      if (decision.placement === 'inline' && change.effort === decision.effort) delete shown.effort
+      const technical = `main loop → ${what} (${decision.kind}, ${decision.placement})`
+      if (Object.keys(shown).length > 0) say($, config, mainLoopText(shown, config.locale), technical)
+      else if (config.logStyle !== 'plain') say($, config, '', technical)
     }
     return yield* next(state.applied ? { ...e, ...state.applied } : e)
   })

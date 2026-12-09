@@ -109,15 +109,35 @@ export function plainDecision(
   if (!decision) {
     return `${ko ? 'JAO · 일반 질문 → 평소대로 처리' : 'JAO · general question → handled as usual'}${took}`
   }
-  const reasons = reasonList(decision, opts.locale)
-  const parts = [decisionHead(decision, opts.locale)]
-  if (reasons.length > 0) parts.push(`${ko ? '이유: ' : 'because: '}${reasons.join(', ')}`)
+  // The transcript line is short: what kind of request, and where it runs only
+  // when that is not "here". The confidence word and the reasons live in the
+  // band and the numbers line (`reasonList`, `decisionHead`).
+  const parts = [shortHead(decision, opts.locale)]
   if (opts.shadow) parts.push(ko ? '관찰만(적용 안 함)' : 'observe only (not applied)')
   if (decision.advisory) parts.push(ko ? '내장 분류기, 권고만' : 'built-in classifier, advice only')
   if (decision.unknownRole) {
     parts.push(ko ? `정책에 없는 역할 ${decision.unknownRole}` : `role ${decision.unknownRole} is not in the policy`)
   }
   return `${parts.join(' · ')}${took}`
+}
+
+/** `JAO · 분석(추론 high)` for a turn that stays here; `JAO · 조사 → scout 위임 (haiku/low)` for one that leaves. */
+export function shortHead(decision: DecisionView, locale: Locale): string {
+  const ko = locale === 'ko'
+  const kind = kindLabel(decision.kind, locale)
+  const who = decision.role ?? (ko ? '서브에이전트' : 'a subagent')
+  const tail = `${decision.model}/${decision.effort}`
+  switch (decision.placement) {
+    case 'inline':
+      if (decision.confirm) return ko ? `JAO · ${kind}(추론 ${decision.effort}) · 실행 전 확인` : `JAO · ${kind}(effort ${decision.effort}) · confirm first`
+      return ko ? `JAO · ${kind}(추론 ${decision.effort})` : `JAO · ${kind}(effort ${decision.effort})`
+    case 'delegate':
+      return ko ? `JAO · ${kind} → ${who} 위임 (${tail})` : `JAO · ${kind} → ${who} (${tail})`
+    case 'background':
+      return ko ? `JAO · ${kind} → ${who} 백그라운드 (${tail})` : `JAO · ${kind} → ${who} in the background (${tail})`
+    case 'session':
+      return ko ? `JAO · ${kind} → 새 세션 권고` : `JAO · ${kind} → new session suggested`
+  }
 }
 
 /** The persistent status line: short, one clause. */
