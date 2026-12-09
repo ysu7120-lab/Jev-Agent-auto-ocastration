@@ -14,10 +14,11 @@
  *   prompt.submit  attaches a hidden context block telling the main model
  *                  to delegate (or to confirm a risky action)      injectHints
  *   turn.step      sets the main loop's effort for the turn       routeMainEffort
- *   tool.call      sets model/effort on Agent calls: the decision's for a
- *   (Agent)        roster role, a fresh classification for any other agent
- *                                                                 routeSubagents
- *   agent.spawn    sets the model of spawns no Agent call made (workflows)
+ *   tool.call      reads an Agent call to a roster role (never rewrites its
+ *   (Agent)        input) and remembers the decision's model for its spawn
+ *   agent.spawn    sets that roster agent's model                 routeSubagents
+ *                  Any other agent (built-in, the person's own, another
+ *                  plugin's) keeps its own model and effort: D-016
  *   /jao           status · on · off · last · stats · band
  *   ui.render      a band above the prompt with the last decision in plain
  *   (AbovePrompt,  words, and a note under each Agent call's row saying what
@@ -36,8 +37,9 @@
  * Safeguards: the main loop's model is never changed by default (switching
  * models mid-session invalidates the prompt cache); a classifier that fails
  * `breakerLimit` times in a row is not called again this session
- * (passthrough); at most `maxSubagentRoutesPerTurn` non-roster Agent calls
- * are reclassified per turn; a resumed agent keeps its model.
+ * (passthrough); an Agent call's input is never rewritten (auto mode refuses
+ * a call whose input a hook changed) and only roster agents are routed; a
+ * resumed agent keeps its model.
  *
  * Every failure path is fail-open: a classifier error, a timeout or a low
  * confidence leaves the request exactly as the engine built it. The router
@@ -88,7 +90,7 @@ import type { AgentNote } from './ui-text'
 const TAG = '[jao]'
 const ROSTER_PREFIX = 'jao-orchestrator:'
 /** The plugin's own version (plugin.json); SPEC_VERSION is the standard's. */
-const PLUGIN_VERSION = '0.8.2'
+const PLUGIN_VERSION = '0.8.3'
 const CONTEXT_CHARS = 160
 /** How much of the assistant's last message goes out as `state.offer` on a short approval (D-011). */
 const OFFER_CHARS = 300
@@ -103,19 +105,6 @@ const bandNumbers = atom({ plugin: 'jao-orchestrator', key: 'bandNumbers' } as c
 const BAND_HIDDEN_KEY = 'jao.bandHidden'
 /** §5 10b input: the previous turn's main model, kept with the conversation (each `-p --resume` turn is a new process). */
 const PREV_MAIN_MODEL = { plugin: 'jao-orchestrator', key: 'prevMainModel' } as const
-
-/**
- * The Agent tool's `model` parameter takes only these aliases, and a tool.call
- * rewrite is checked against the tool's schema. A tier configured as a full
- * model id (`claude-opus-5-5`) is therefore not written there; `agent.spawn`,
- * which takes an alias or an id, applies it instead.
- */
-const AGENT_MODELS = ['haiku', 'sonnet', 'opus', 'fable'] as const
-type AgentModel = (typeof AGENT_MODELS)[number]
-
-function asAgentModel(model: string): AgentModel | undefined {
-  return (AGENT_MODELS as readonly string[]).includes(model) ? (model as AgentModel) : undefined
-}
 
 interface Config {
   /** Resolved backend; `resolveBackend` may lift `builtin` to `typesafe` from the environment. */
@@ -136,7 +125,6 @@ interface Config {
   recordStats: boolean
   ledgerPath: string
   breakerLimit: number
-  maxSubagentRoutesPerTurn: number
   routeMainEffort: boolean
   routeMainModel: boolean
   routeSubagents: boolean
@@ -171,12 +159,11 @@ interface State {
   turnDecision: Decision | null
   appliedTurnId: string | undefined
   applied: { model?: string; effort?: Effort } | null
-  /** Non-roster Agent calls reclassified in the current turn. */
-  routesThisTurn: number
   recentDecisions: Remembered[]
   /** What the router did to each Agent call, by tool_use_id, for the note under its row. */
   agentNotes: Map<string, AgentNote>
-  subagentCache: Map<string, { model: string; effort: Effort }>
+  /** The model a roster Agent call's spawn is to run on, by the call's prompt (tool.call → agent.spawn). */
+  subagentCache: Map<string, string>
   breaker: ReturnType<typeof breaker>
   /** The ledger file once its folder is known; '' until resolved, null when unavailable. */
   ledgerFile: string | null
@@ -262,7 +249,6 @@ function readConfig(options: Record<string, unknown>): Config {
     recordStats: flag('recordStats', false),
     ledgerPath: text('ledgerPath', ''),
     breakerLimit: Math.max(1, Math.floor(number('breakerLimit', 3))),
-    maxSubagentRoutesPerTurn: Math.max(0, Math.floor(number('maxSubagentRoutesPerTurn', 4))),
     routeMainEffort,
     routeMainModel,
     routeSubagents: flag('routeSubagents', true),
@@ -571,6 +557,11 @@ function bandState(decision: Decision | null, shadow: boolean, ms: number, numbe
   return { decision: view, shadow, ms: Math.round(ms), numbers }
 }
 
+/** Whether an agent type is one of the router's own: under this plugin's prefix, or named by a policy role. */
+function isRoster(config: Config, type: string): boolean {
+  return type.startsWith(ROSTER_PREFIX) || Object.values(config.policy.roles).some((r) => r.agent === type)
+}
+
 /** Records what the router did to an Agent call so its row can say so; a call without an id has no row to note. */
 function noteAgent($: EngineInterface, state: State, id: string | undefined, note: AgentNote): void {
   if (!id) return
@@ -588,7 +579,6 @@ export const register: Register = (on, options) => {
     turnDecision: null,
     appliedTurnId: undefined,
     applied: null,
-    routesThisTurn: 0,
     recentDecisions: [],
     agentNotes: new Map(),
     subagentCache: new Map(),
@@ -722,7 +712,6 @@ export const register: Register = (on, options) => {
     state.appliedTurnId = e.turnId
     state.applied = null
     state.turnDecision = decision
-    state.routesThisTurn = 0
     while (state.agentNotes.size > AGENT_NOTES_MAX) {
       const oldest = state.agentNotes.keys().next().value
       if (oldest === undefined) break
@@ -780,83 +769,28 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  // --- subagents: the decision for roster roles, a fresh classification otherwise
+  // --- subagents: roster roles only (D-016) ----------------------------------
+  // Roster = the agents the policy's roles name (a domain pack may add its
+  // own), plus anything under this plugin's prefix. Every other agent — a
+  // built-in, the person's own, another plugin's — is not the router's: its
+  // definition's model and effort, and its caller's, stand.
+  //
+  // The call's input is read, never rewritten: auto mode refuses a call whose
+  // input a hook changed after the model wrote it. The hint tells the main
+  // model which model and effort to write; the model is then set at the spawn,
+  // which takes a full model id too. Effort has no spawn field, so a call that
+  // leaves it out runs at the roster agent's own default.
   on('tool.call', { tool: 'Agent' }, async ($, e, next) => {
     if (e.tool !== 'Agent' || !config.routeSubagents || !active) return next(e)
     if (e.subagent_type === 'fork') return next(e)
-    if (!(await isEnabled($, config, state))) return next(e)
-
-    const change: { model?: AgentModel; effort?: Effort } = {}
-    const type = e.subagent_type ?? ''
     const turn = state.turnDecision
-
-    // Roster = the agents the policy's roles name (a domain pack may add its
-    // own), plus anything under this plugin's prefix.
-    const roster = type.startsWith(ROSTER_PREFIX) || Object.values(config.policy.roles).some((r) => r.agent === type)
-    if (roster && turn && turn.role && !turn.advisory) {
-      // The main model took the hint: pin the decision's model and effort on
-      // the roster agent. With enforceRoster off, only fill what was left out.
-      const model = asAgentModel(turn.model)
-      if (model && (config.enforceRoster || !e.model) && e.model !== model) change.model = model
-      if ((config.enforceRoster || !e.effort) && e.effort !== turn.effort) change.effort = turn.effort
-      // agent.spawn reads the cache for a tier configured as a full model id
-      state.subagentCache.set(e.prompt, { model: turn.model, effort: turn.effort })
-      const note: AgentNote = {
-        what: 'applied',
-        role: turn.role,
-        model: change.model ?? e.model ?? turn.model,
-        effort: change.effort ?? e.effort ?? turn.effort,
-      }
-      noteAgent($, state, e.tool_use_id, note)
-      if (Object.keys(change).length === 0) return next(e)
-      if (config.logDecisions) {
-        say($, config, agentNoteText(note, config.locale), `${type} → ${turn.model}/${turn.effort} (decision for this turn)`)
-      }
-      return next({ ...e, ...change })
-    }
-
-    // Any other subagent: classify its own task and fill what the caller left
-    // out. An explicit model or effort from the caller is respected, and a
-    // turn reclassifies at most maxSubagentRoutesPerTurn of them.
-    if (e.model && e.effort) {
-      noteAgent($, state, e.tool_use_id, { what: 'untouched' })
-      return next(e)
-    }
-    if (state.routesThisTurn >= config.maxSubagentRoutesPerTurn) {
-      if (config.logDecisions && state.routesThisTurn === config.maxSubagentRoutesPerTurn) {
-        $.ui.log(`${TAG} ${config.maxSubagentRoutesPerTurn} subagents routed this turn; leaving the rest alone`)
-      }
-      state.routesThisTurn += 1
-      return next(e)
-    }
-    state.routesThisTurn += 1
-    const startedAt = await $.clock.now()
-    const answers = await classify($, config, state, e.prompt, [])
-    const decision = answers ? decide(answers, config.policy) : null
-    if (!decision || decision.advisory) {
-      if (config.logDecisions && decision?.advisory) {
-        $.ui.log(`${TAG} ${type || 'subagent'}: built-in classifier only; leaving it alone`)
-      }
-      return next(e)
-    }
-    const model = asAgentModel(decision.model)
-    if (!e.model && model) change.model = model
-    if (!e.effort) change.effort = decision.effort
-    state.subagentCache.set(e.prompt, { model: decision.model, effort: decision.effort })
-    const note: AgentNote = {
-      what: 'classified',
-      model: change.model ?? e.model ?? decision.model,
-      effort: change.effort ?? e.effort ?? decision.effort,
-      kind: decision.kind,
-    }
-    noteAgent($, state, e.tool_use_id, note)
-    if (Object.keys(change).length === 0) return next(e)
-    if (config.logDecisions) {
-      const ms = (await $.clock.now()) - startedAt
-      const conf = decision.kindConf === null ? 'n/a' : decision.kindConf.toFixed(2)
-      say($, config, agentNoteText(note, config.locale), `${type || 'subagent'} → ${decision.model}/${decision.effort} (${decision.kind} ${conf}, ${Math.round(ms)}ms)`)
-    }
-    return next({ ...e, ...change })
+    if (!isRoster(config, e.subagent_type ?? '') || !turn || !turn.role || turn.advisory) return next(e)
+    if (!(await isEnabled($, config, state))) return next(e)
+    // With enforceRoster off, a model the main model chose is kept.
+    const model = config.enforceRoster || !e.model ? turn.model : e.model
+    state.subagentCache.set(e.prompt, model)
+    noteAgent($, state, e.tool_use_id, { what: 'applied', role: turn.role, model, effort: e.effort })
+    return next(e)
   })
 
   // --- the band above the prompt: the last decision in words ---------------
@@ -931,27 +865,19 @@ export const register: Register = (on, options) => {
     }
   })
 
-  // Spawns that no Agent tool call made (a workflow's agent(), another
-  // plugin's $.agent.spawn) reach only this event. A fork inherits its
-  // parent's model; a resume keeps the one it started on.
+  // The spawn of a roster Agent call noted above: set the decision's model.
+  // Spawns of any other agent, and spawns no noted call made (a workflow's
+  // agent(), another plugin's $.agent.spawn), are left as they are. A fork
+  // inherits its parent's model; a resume keeps the one it started on.
   on('agent.spawn', async ($, e, next) => {
     if (!config.routeSubagents || !active || e.fork || e.resume) return next(e)
-    if (!(await isEnabled($, config, state))) return next(e)
-    // A tool.call rewrite could only write an alias; a tier configured as a
-    // full model id reaches the spawn through the cache. An alias already on
-    // the spawn, or a caller's own model, is kept.
-    const cached = state.subagentCache.get(e.prompt)
-    if (cached) {
-      if (!e.model && cached.model !== e.parentModel) return next({ ...e, model: cached.model })
-      return next(e)
+    const model = state.subagentCache.get(e.prompt)
+    if (model === undefined || !isRoster(config, e.subagentType)) return next(e)
+    state.subagentCache.delete(e.prompt)
+    if (e.model === model || !(await isEnabled($, config, state))) return next(e)
+    if (e.model && config.logDecisions) {
+      say($, config, agentNoteText({ what: 'applied', model }, config.locale), `${e.subagentType} → ${model} (decision for this turn; the call asked for ${e.model})`)
     }
-    if (e.model) return next(e)
-    const answers = await classify($, config, state, e.prompt, [])
-    const decision = answers ? decide(answers, config.policy) : null
-    if (!decision || decision.advisory) return next(e)
-    if (config.logDecisions) {
-      say($, config, agentNoteText({ what: 'classified', model: decision.model, kind: decision.kind }, config.locale), `${e.subagentType} → ${decision.model} (${decision.kind})`)
-    }
-    return next({ ...e, model: decision.model })
+    return next({ ...e, model })
   })
 }

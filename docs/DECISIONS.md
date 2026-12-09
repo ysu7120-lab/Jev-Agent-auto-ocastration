@@ -227,3 +227,33 @@ expert 의 계약을 "파일을 바꾸지 않는다" 에서 "기존 파일을 �
 **재측정 결과(2026-12-07, 같은 세션 세트 × JAO-main-sticky, 오류 0; 상세는 `eval/gu-report.md`)**: 가벼운 세션(A 유형) **−33%**, C 유형 **−8%**, 전체는 기준선과 같은 비용. 규칙이 바꾼 턴은 직접 절약이 미뤄진 복귀 비용을 넘어 순절감이고, 그 차이가 전체 차이를 설명한다(나머지는 실행 편차와 분류 차이). depth 경계는 한 번 작동해 어려운 턴을 fable 로 돌렸다. fable 복귀와 결정 없음 복귀가 줄고 세션당 모델 바뀜도 줄었으며, 검증 통과율은 모든 조건 중 가장 높고 쉬운 턴의 응답 시간은 기준선과 같다. 기대치와 일치.
 
 **결정(사용자, 2026-12-07 "기본켬으로 수정하라")**: **A 안 채택 — 측정된 묶음을 그대로 기본 켬.** 정책 `main.routeModel` · `main.modelSwitchGuard`(D-013) · `main.stickyModel`(D-015) · `approval.sendOffer`(D-011) 기본값 true, 플러그인 옵션 `routeMainModel` · `routeMainModelGuard` · `stickyMainModel` · `approvalContext` 기본 true. D-001 "메인 모델 불변" 을 "내려갈 때만, 가드와 함께" 로 개정(스펙 §7 1, §5 10a·10b 머리말). 섞인 세션에서는 컨텍스트 보호를 우선한다(사용자 결정 2026-12-07 ④). 권고 근거: 가벼운 세션의 전환 효과(A 유형 −33%, 콜드 1턴 −98%)는 사용자가 확인한 효과이고, 묶음 전체는 기준선과 비용이 같고, 품질은 사람 판정으로 차이 없음. **구현**(정책 0.4.0 · 플러그인 0.8.0): 기본값 네 곳(`spec/routing-policy.default.json`, `plugin.json`, 훅은 `DEFAULT_POLICY.main.routeModel` 을 읽음, `generated.ts` 재생성), 준수 벡터 50개(`main-model-on-by-default` · `sticky-on-by-default` 가 켠 상태를, `-when-disabled` 2개가 끈 상태를 검증, 가드 없는 벡터 3개는 `modelSwitchGuard: false` 명시), TS · Python 테스트 · validate · 벡터 50/50 통과. 하네스 `run_session_ab.py` · `run_ab.py` 의 JAO 계열 조건은 네 옵션을 명시(`LEGACY_OFF` = 이전 기본)해 기존 행과 같은 의미를 유지 — `JAO-main-sticky` 가 새 기본값과 같다. 남은 기본 끔 옵션: `relayHandback` · `delegateEffort` · `minKindConfidence 0.4` · `apexEnabled`.
+
+## D-016 공존 — 로스터 밖 에이전트는 건드리지 않고, 도구 호출 입력은 고쳐 쓰지 않는다
+
+**발견(2026-12-09, 사용자 보고)**: auto mode 세션에서 프로젝트 에이전트(`qa-status`) 호출이 두 번 연속 "Not run · auto mode's check had no usable answer" 로 막혔다. 원인은 `tool.call`(Agent) 훅이 호출 입력에 `model`·`effort` 를 써넣은 것이다. auto mode 는 모델이 쓴 호출을 검토하므로, 훅이 입력을 바꾸면 검토된 입력과 실행될 입력이 달라져 호출이 실행되지 않는다. 측정 하네스는 `acceptEdits` 로만 돌아 드러나지 않았다.
+
+**실험(2026-12-09, Claude Code 2.1.335, 프로브 플러그인 + `model: haiku` 프로젝트 에이전트, 케이스당 1회)**
+
+| 케이스 | 권한 모드 | 거부 | 서브에이전트 실제 모델 |
+|---|---|---|---|
+| 변경 없음 | auto | 없음 | haiku(정의대로) |
+| `tool.call` 에서 model·effort 변경 | auto | 1회 거부 | 재시도 후 sonnet |
+| `tool.call` 에서 변경 | acceptEdits | 없음 | sonnet |
+| `agent.spawn` 에서 model 변경(호출에 model 없음) | auto | 없음 | sonnet |
+| `agent.spawn` 에서 model 변경(호출이 haiku 지정) | auto | 없음 | sonnet |
+
+추가로 확인한 것: `agent.spawn` 의 `e.model` 은 에이전트 정의(frontmatter)의 모델을 담지 않는다(비어 있음). 그래서 "비어 있으면 채운다"는 규칙은 남이 정의한 에이전트의 모델을 덮어쓴다. `agent.spawn` 에는 effort 항목이 없다.
+
+**두 번째 문제(스킬)**: JAO 스킬의 브리프 형식("15줄 이내 요약")과 핸드백 다시 쓰기 규칙이 모든 위임에 적용되어, 자기 출력 형식(고정 표)을 정한 프로젝트 에이전트의 결과를 줄이거나 풀어 쓰게 만든다.
+
+**사용자 결정(2026-12-09)**: "로스터 밖의 모델에는 영향을 끼치지 않는 것이 옳은 방향이다. JAO 는 다른 플러그인·하네스와의 공존을 선택해야 한다. JAO 의 기본 기능은 유지하되, 개인의 하네스·스킬의 모델·effort 변경에는 영향을 주지 않도록 설계한다."
+
+**구현(플러그인 0.8.3, 정책·질문 세트는 0.4.0 그대로)**
+
+- `tool.call`(Agent): 입력을 고쳐 쓰지 않는다. 로스터 역할 호출이면 턴 결정의 모델을 기억하고 호출 행에 메모만 단다. 로스터 밖 호출은 아무것도 하지 않는다(분류 호출도 없음).
+- `agent.spawn`: 기억해 둔 로스터 호출에만 결정의 모델을 넣는다(`enforceRoster` 끔이면 호출이 비워 둔 경우만). 그 밖의 생성(로스터 밖 에이전트, 워크플로의 `agent()`)은 그대로 둔다.
+- effort: 힌트가 알려 주고 메인 모델이 호출에 직접 쓴다. 빼먹으면 로스터 에이전트 정의의 기본값으로 돈다.
+- 옵션 `maxSubagentRoutesPerTurn` 삭제(로스터 밖 재분류가 없어짐). `enforceRoster` 는 모델에만 적용.
+- 스킬 §3·§4 적용 범위를 로스터와 범용 에이전트로 한정하고, §4.1(남이 정의한 에이전트: 모델·effort 지정 안 함, 반환 형식 강제 안 함, 결과 그대로 전달)을 추가. 스펙 §6.5 로 같은 원칙을 규격에 적었다.
+
+**영향(측정 v3 기록으로 확인)**: JAO 조건 5개의 Agent 호출 39건은 모두 로스터 호출이었고, 메인 모델이 model·effort 를 직접 썼다. 힌트가 있던 30건은 힌트 값과 일치해 라우터가 고쳐 쓴 적이 없다. 로스터 밖 호출은 0건이다. 따라서 측정된 비용·품질 결과는 이 변경의 영향을 받지 않는다. 잃는 것은 측정에 없던 두 가지다: 로스터 밖 에이전트의 모델·effort 자동 조정, 메인 모델이 effort 를 빼먹었을 때의 보정.

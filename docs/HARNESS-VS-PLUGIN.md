@@ -28,7 +28,7 @@
 
 ## 2. 축별로 본 차별점
 
-**1) 할 수 있는 일의 경계.** 클래식 훅으로 못 하는 것은 정확히 하나, **메인 턴의 effort·모델** 이다. `UserPromptSubmit` 은 맥락을 붙이고 막을 수만 있고, `PreModelSwitch` 는 모델 교체를 막을 수만 있다(엔진 타입 `ClassicResultFields` 에 그 외 필드가 없다). JAO 의 절감 중 "chat·lookup·edit 턴에서 메인 effort 를 low 로"는 플러그인(또는 SDK)에서만 된다. 서브에이전트 쪽은 둘 다 된다: `PreToolUse` 의 `updatedInput` 이 "도구 인자를 통째로 바꾸고 스키마로 검증"하므로 Agent 호출의 `model`·`effort` 를 쓸 수 있다.
+**1) 할 수 있는 일의 경계.** 클래식 훅으로 못 하는 것은 정확히 하나, **메인 턴의 effort·모델** 이다. `UserPromptSubmit` 은 맥락을 붙이고 막을 수만 있고, `PreModelSwitch` 는 모델 교체를 막을 수만 있다(엔진 타입 `ClassicResultFields` 에 그 외 필드가 없다). JAO 의 절감 중 "chat·lookup·edit 턴에서 메인 effort 를 low 로"는 플러그인(또는 SDK)에서만 된다. 서브에이전트 쪽은 둘 다 된다: `PreToolUse` 의 `updatedInput` 이 "도구 인자를 통째로 바꾸고 스키마로 검증"하므로 Agent 호출의 `model`·`effort` 를 쓸 수 있다. 단, auto mode 에서는 훅이 입력을 바꾼 호출이 실행되지 않는다(D-016, 2026-12-09 확인). 그래서 플러그인 0.8.3 은 입력을 고쳐 쓰지 않고 `agent.spawn` 에서 로스터 에이전트의 모델만 맞춘다; 클래식 훅 구현도 auto mode 에서는 힌트로 알리는 방식만 쓸 수 있다.
 
 **2) 보이는 것.** 클래식 훅은 화면이 없다. `statusLine` 은 "stdin 의 세션 JSON 을 받아 stdout 에 찍는 것"을 보여 주는 표시 전용이라, 훅이 결정을 파일에 쓰고 상태 줄 스크립트가 읽는 우회가 최선이다. [UI-REFERENCES.md](UI-REFERENCES.md) 의 밴드·패널·도구 행 장식은 플러그인에서만 된다.
 

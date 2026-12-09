@@ -10,8 +10,8 @@ Claude Code mod that routes every request by **intent**, not by model name: it a
 |---|---|---|
 | `prompt.submit` | Classifies the prompt with Jev and attaches a hidden `[JAO]` hint telling the model to delegate, to confirm a risky action, or to suggest a new session | `injectHints` |
 | `turn.step` | Sets the main loop's effort for the turn (down on light or delegation turns, up on deep ones; asymmetric confidence bars) | `routeMainEffort` |
-| `tool.call` (Agent) | Pins the decision's model and effort on `jao-orchestrator:*` roster agents; classifies any other subagent's task and fills in a missing model/effort | `routeSubagents`, `enforceRoster` |
-| `agent.spawn` | Sets the model of spawns no Agent call made (workflow agents) | `routeSubagents` |
+| `tool.call` (Agent) | Reads a call to a `jao-orchestrator:*` roster agent and remembers the decision's model for its spawn. The call's input is never rewritten: auto mode refuses a call whose input a hook changed | `routeSubagents` |
+| `agent.spawn` | Sets that roster agent's model (an alias or a full id). Any other agent — built-in, your own, another plugin's — keeps its own model and effort (D-016) | `routeSubagents`, `enforceRoster` |
 | `ui.render` (AbovePrompt, ToolUse) | A band above the prompt with the last decision in plain words (numbers and hide buttons), and a note under each Agent call's row saying what the router did to it | `showBand` |
 | `/jao` | `status` · `on` · `off` · `last` · `stats` · `band` | — |
 
@@ -67,7 +67,6 @@ Options live under `pluginConfigs.<plugin id>.options` in `~/.claude/settings.js
 | `recordStats` | `false` | Append a decision log (labels, numbers, hashes only) to `ledgerPath` or `<config root>/jao/stats.jsonl` |
 | `ledgerPath` | — | Log file override |
 | `breakerLimit` | `3` | Consecutive classifier failures before the router goes passthrough for the session |
-| `maxSubagentRoutesPerTurn` | `4` | Non-roster Agent calls reclassified per turn |
 | `locale` | `ko` | Question set and hint language (`ko` or `en`) |
 | `fastModel` / `balancedModel` / `deepModel` / `apexModel` | haiku / sonnet / opus / fable | Tier → model alias or id |
 | `apexEnabled` | `false` | Let depth ≥ 2.5 reach the apex tier (may bill extra-usage credit on subscriptions) |
@@ -76,8 +75,8 @@ Options live under `pluginConfigs.<plugin id>.options` in `~/.claude/settings.js
 | `routeMainModelGuard` | `true` | D-013: with `routeMainModel` on, switch only to a tier below the current one and never on a deep turn — a fable main keeps fable on analyze/plan instead of dropping to opus. Found on the general-user set 2026-12-06 (13/60 turns); the Q2 session conditions turn it on with `routeMainModel` |
 | `stickyMainModel` | `true` | D-015: with `routeMainModel` on, an undecided turn keeps the previous turn's lower model (never below sonnet, only while depth < `stickyMaxDepth`) instead of returning to the main model. Measured 2026-12-07: each return rewrote the main's cache (+$0.17 a turn) and 12 of 21 returns needed nothing above the cheap model; re-measured on the 12 general-user sessions as `JAO-main-sticky` |
 | `stickyMaxDepth` | `1.0` | Depth ceiling for `stickyMainModel` (easy turns median 0.75, hard 1.48 on the general-user set) |
-| `routeSubagents` | `true` | Set model and effort on Agent calls |
-| `enforceRoster` | `true` | Override a model/effort the main model chose for a roster agent |
+| `routeSubagents` | `true` | Set the decision's model on roster agents when they spawn; other agents are left alone |
+| `enforceRoster` | `true` | Override a model the main model chose for a roster agent (effort is written by the main model from the hint, not changed) |
 | `injectHints` | `true` | Attach the hidden routing hint |
 | `hintInline` | `false` | Also hint on inline turns |
 | `relayHandback` | `false` | D-011: tell the main model to relay a compliant handback (≤ 15 lines, fit for the user) verbatim under a one-line lead-in instead of rewriting it |
@@ -96,7 +95,7 @@ Options live under `pluginConfigs.<plugin id>.options` in `~/.claude/settings.js
 With the default `logStyle: plain`, each request gets one sentence in the transcript: what kind of work JAO took it for, where it runs, and why. The same sentence heads the band above the prompt, with `numbers` and `hide` buttons, and an Agent call's row carries a dim note about what the router did to it.
 
 ```
-JAO 0.8.2 · 준비 · Jev(typesafe) · 한국어 · active
+JAO 0.8.3 · 준비 · Jev(typesafe) · 한국어 · active
 JAO · 만들기(확실) → worker 에 위임 (sonnet/high), 요약만 받음 · 이유: 읽을 양이 많음 · 0.2s
 JAO · 이번 턴 추론 medium 로 조정
 JAO · 결정 적용: worker sonnet/high
@@ -107,7 +106,7 @@ JAO · 결정 적용: worker sonnet/high
 `logStyle: technical` writes the numbers line instead, the format of 0.1 to 0.3, and `both` writes the sentence with the numbers under it:
 
 ```
-[jao] JAO 0.8.2 ready · ko · typesafe (https://api.typesafe.ai/v1/systemone, jev-1.14.0 × 3 samples) · routing main effort, subagents, hints
+[jao] JAO 0.8.3 ready · ko · typesafe (https://api.typesafe.ai/v1/systemone, jev-1.14.0 × 3 samples) · routing main effort, subagents, hints
 [jao] kind=build(0.98) depth=2.0 heavy=0.82 risky=0.45 prose=0.10 continuity=0.91 → delegate worker (sonnet/high) · 190ms
 [jao] main loop → effort medium (build, delegate)
 [jao] jao-orchestrator:worker → sonnet/high (decision for this turn)

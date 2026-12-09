@@ -163,24 +163,17 @@ export function offText(locale: Locale): string {
   return locale === 'ko' ? 'JAO · 꺼짐 (/jao on)' : 'JAO · off (/jao on)'
 }
 
-/** What happened to one Agent call, noted under its row. */
-export type AgentNote =
-  | { what: 'applied'; role?: string; model?: string; effort?: string }
-  | { what: 'classified'; model?: string; effort?: string; kind?: Kind }
-  | { what: 'untouched' }
+/**
+ * What the router did to one roster Agent call, noted under its row. Calls to
+ * any other agent carry no note: the router leaves them alone (D-016).
+ * `effort` is the call's own; absent, the agent's default applies.
+ */
+export type AgentNote = { what: 'applied'; role?: string; model?: string; effort?: string }
 
 export function agentNoteText(note: AgentNote, locale: Locale): string {
-  const ko = locale === 'ko'
-  if (note.what === 'untouched') {
-    return ko ? 'JAO · 손대지 않음(모델·effort 지정됨)' : 'JAO · left alone (model and effort already set)'
-  }
   const tail = [note.model, note.effort].filter(Boolean).join('/')
-  if (note.what === 'applied') {
-    const who = note.role ? `${note.role} ` : ''
-    return ko ? `JAO · 결정 적용: ${who}${tail}` : `JAO · decision applied: ${who}${tail}`
-  }
-  const kind = note.kind ? `${kindLabel(note.kind, locale)} → ` : ''
-  return ko ? `JAO · 이 호출만 분류: ${kind}${tail}` : `JAO · this call classified: ${kind}${tail}`
+  const who = note.role ? `${note.role} ` : ''
+  return locale === 'ko' ? `JAO · 결정 적용: ${who}${tail}` : `JAO · decision applied: ${who}${tail}`
 }
 
 /** The band's headline once a decision exists: `JAO ● 실행(보통) → … · 이유: …`. */

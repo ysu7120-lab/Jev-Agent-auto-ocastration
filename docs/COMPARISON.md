@@ -59,7 +59,7 @@ JAO 질문 세트로 한국어 40건(개발 15, 업무·글쓰기·개인 25)을
 | 결정 | model · effort | placement · role · tier · effort · mainEffort · confirm |
 | 메인 effort | turn.step 재작성 | 동일 + 위임 턴은 `delegateEffort`(medium) |
 | 메인 model | off (옵션) | off (옵션). inline 턴에만 적용 |
-| 서브에이전트 model | agent.spawn 에서 분류 후 설정 | tool.call(Agent): 로스터 역할엔 턴 결정 고정, 그 외엔 자체 분류. agent.spawn 은 워크플로 보완 |
+| 서브에이전트 model | agent.spawn 에서 분류 후 설정 | agent.spawn: 로스터 역할에만 턴 결정의 모델 적용. 로스터 밖 에이전트는 건드리지 않음(D-016). 도구 호출 입력은 고쳐 쓰지 않음 |
 | 서브에이전트 effort | 설정 안 함 | tool.call(Agent) 로 설정 |
 | 모델에 전달되는 지시 | 없음 | prompt.submit `context` 블록 — 위임·확인·세션 권고 힌트 |
 | 역할 로스터 | 없음 | scout / worker / expert / writer (agents/*.md) |
@@ -85,7 +85,7 @@ JAO 질문 세트로 한국어 40건(개발 15, 업무·글쓰기·개인 25)을
 | `typesafeApiKey`, `typesafeBaseUrl`, `typesafeModel` | 동일 |
 | `fastModel` / `balancedModel` / `deepModel` | 동일 (+ `apexModel`, `apexEnabled`) |
 | `minUpgradeConfidence` / `minDowngradeConfidence` | 정책 파일 고정값(0.3 / 0.6). 바꾸려면 `spec/routing-policy.default.json` |
-| `routeSubagentModel` | `routeSubagents` (model + effort) |
+| `routeSubagentModel` | `routeSubagents` (로스터 역할의 model; effort 는 힌트로 메인 모델이 지정) |
 | `routeMainEffort`, `routeMainModel`, `timeoutMs`, `logDecisions` | 동일 |
 | `gatewayApiKey`, `gatewayBaseUrl`, `gatewayModel`, `provider: gateway` | 없음 |
 | — | `locale`, `injectHints`, `hintInline`, `enforceRoster`, `contextWindow`, `minKindConfidence` |

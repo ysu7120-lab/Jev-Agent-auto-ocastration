@@ -1,6 +1,6 @@
 {
   "name": "jao-orchestrator",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "description": "JAO (Jev Agent Auto-Orchestration) reference implementation. Classifies every prompt with TypeSafe's Jev decision model — kind of work, reasoning depth, reading load, risk, prose vs code, topic continuity — and decides where it runs (main loop, a roster subagent, a background subagent, or a new session), on which model tier and at what effort. Korean-first question set with an English set; protects the main session's context by delegating heavy and off-topic work and capping what comes back.",
   "author": {
     "name": "Jev-Agent-auto-ocastration contributors"
@@ -84,12 +84,6 @@
       "description": "After this many consecutive classifier failures (timeouts, errors) the router stops calling it for the session; /jao on resets",
       "default": 3
     },
-    "maxSubagentRoutesPerTurn": {
-      "type": "number",
-      "title": "Subagent reclassifications per turn",
-      "description": "At most this many non-roster Agent calls are classified and routed in one turn; the rest run as called",
-      "default": 4
-    },
     "locale": {
       "type": "string",
       "title": "Question set and hint language",
@@ -163,13 +157,13 @@
     "routeSubagents": {
       "type": "boolean",
       "title": "Route subagents",
-      "description": "Set model and effort on Agent tool calls: the turn's decision for roster agents, a fresh classification of the task for any other agent",
+      "description": "Set the turn's model on jao-orchestrator roster agents when they spawn. The Agent call's input is never rewritten (auto mode refuses a call a hook changed), and any other agent — built-in, your own, another plugin's — keeps its own model and effort",
       "default": true
     },
     "enforceRoster": {
       "type": "boolean",
       "title": "Enforce the decision on roster agents",
-      "description": "On jao-orchestrator:* agents, replace a model or effort the main model chose with the decision's. Off fills in only what was left out.",
+      "description": "On jao-orchestrator:* agents, replace a model the main model chose with the decision's when the agent spawns. Off sets the model only when the call left it out. Effort is the main model's to write from the hint; the router does not change it.",
       "default": true
     },
     "injectHints": {
