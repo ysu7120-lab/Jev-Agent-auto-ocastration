@@ -2,12 +2,14 @@
 
 The normative text is the Korean [JAO-SPEC.md](JAO-SPEC.md); this is a faithful condensed version. The JSON files beside it (`intents.*.json`, `routing-policy.default.json`, `vectors.json`) are language-neutral and normative.
 
-## 0. Purpose
+## TL;DR
 
-Classify every request with Jev (TypeSafe's System One decision model: typed, calibrated answers in 70–500 ms, $0.042 per million input tokens) and decide **where** it runs, **who** takes it, on **which model tier** and at **what effort**, so that
-
-1. the most expensive model is not used for everything (token saving), and
-2. heavy reading and topic changes leave the main conversation (context protection); subagents hand back a summary only.
+| | |
+|---|---|
+| What | Classify each request with Jev (70–500 ms, $0.042 per million input tokens), then decide **where** (placement), **who** (role), **which model** (tier) and **how deep** (effort) |
+| Why | Token saving (light turns on light models) and main-context protection (heavy reading and topic changes leave the main conversation; subagents return ≤ 15 lines) |
+| Safety | Every failure is fail-open: the request is left untouched |
+| Conformance | Pass every case in `vectors.json`; the reference implementation is **L2** |
 
 The standard is harness-independent; `plugins/jao-orchestrator/` is the Claude Code reference implementation.
 
@@ -26,7 +28,13 @@ The standard is harness-independent; `plugins/jao-orchestrator/` is the Claude C
 
 ## 2. Flow
 
-prompt → **[1] classify** (one Jev call, six parallel questions) → **[2] decide** (policy §5) → **[3] apply** (hidden hint to the model, main effort, model/effort on Agent calls) → **[4] handback** (≤ 15 lines). Every failure is fail-open: the request is left untouched. The router never blocks a turn.
+```mermaid
+flowchart LR
+    P[prompt] --> C["[1] classify<br/>one Jev call, six questions"] --> D["[2] decide<br/>policy §5"] --> A["[3] apply<br/>hint · main effort/model"] --> H["[4] handback<br/>≤ 15 lines"]
+    C -. "error · timeout · low confidence" .-> F["fail-open: untouched"]
+```
+
+Every failure is fail-open; the router never blocks a turn.
 
 ## 3. Classification
 
@@ -63,53 +71,24 @@ The decision's model/effort override the role defaults at call time.
 
 ## 5. Policy (decision procedure)
 
-Input: answers `A`, current `C = { mainEffort, mainModel, prevMainModel }`, policy `P`. Output: decision `D` or **none**.
+Input: answers `A`, current `C = { mainEffort, mainModel, prevMainModel }`, policy `P`. Output: decision `D` or **none**. The step-by-step pseudocode lives in the local detail edition and in `vectors.json`.
 
-```
-1  no kind, or A.kindConf < P.thresholds.minKindConfidence (0.5) → none (fail-open)
-2  flags: heavy = A.heavy ≥ 0.7 ; risky = A.risky ≥ 0.7 ; prose = A.prose ≥ 0.7
-          offTopic = A.continuity present and < 0.3 ; deep = A.depth ≥ 2.5 ; shallow = A.depth ≤ 0.5
-3  base = P.kinds[kind]; placement/tier/role from base
-   effort = A.depthConf ≥ 0.5 ? effortByScore[floor(A.depth + 0.5)] : base.effort
-3a (P.modifiers.delegate.baseRequiresHeavy — default true; skipped when false) placement ∈ {delegate, background} and !heavy → placement = inline;
-     delegation that a flag triggers in steps 5-6 is unchanged. The gain of delegating is tool traffic kept out of the main context, so delegate only when the request must read a lot
-4  first true of prose → heavy → deep → offTopic that base.roleWhen names → role (legacy proseRole = roleWhen.prose)
-5  any flag in base.delegateWhen → placement = delegate
-6  offTopic: kind ∈ substantialKinds and !shallow → placement = session (role kept as fallback)
-             kind ∈ lightKinds → placement = delegate
-7  deep → tier one step up (capped at deep unless apexEnabled); shallow → one step down (floor fast)
-8  risky → tier = max(tier, deep); effort = max(effort, high); placement = inline; confirm = true
-9  base.neverDelegate → placement = inline
-9a placement ∈ {delegate, background}, P.roles[role].tierAtLeastMain, and C.mainModel names one of P.tiers' aliases:
-     main tier ≥ top tier (apex if apexEnabled, else deep) → placement = whenMainIsTop.placement (inline),
-                                                             effort = max(effort, whenMainIsTop.effort (xhigh)), mainIsTop = true
-     otherwise → tier = max(tier, main tier)
-     unknown main model → the rule does not apply (fail-open). Step 3's effort rule is unchanged.
-   inline → role = null
-10 main effort: inline/session → target = effort, gate = A.depthConf
-                delegate/background → target = P.main.delegateEffort (medium), gate = A.kindConf
-                raise needs gate ≥ 0.3, lower needs gate ≥ 0.6; equal → no change; non-level current → no change
-10a main model (only when P.main.routeModel — default on):
-                placement ≠ inline or advisory → no change
-                main tier = tierOfModel(C.mainModel); decided tier = tier
-                main tier unknown: modelSwitchGuard false → model = P.tiers[tier]; true → no change (fail-open)
-                decided tier = main tier → no change
-                P.main.modelSwitchGuard (default true): decided tier above main → no change (raising is 9a expert's job);
-                                                                decided tier ≥ deep (a hard turn) → no change
-10b main model of an UNDECIDED turn (only when P.main.routeModel and P.main.stickyModel — default on):
-                a turn steps 1-9 could not decide normally falls back to the main's model; when the previous turn had switched down (10a) that return rewrites the main model's whole cache; many of those returns are on turns the lower model could handle
-                base tier = tierOfModel(C.mainModel), previous tier = tierOfModel(C.prevMainModel); either unknown → no change
-                previous tier ≥ base tier → no change (nothing was switched down)
-                A.depth unknown → no change (fail-open)
-                A.depth ≥ P.main.stickyMaxDepth (1.0) → no change (a possibly hard question is answered by the model the user chose)
-                kept tier = max(previous tier, P.main.stickyFloorTier (balanced)); kept tier ≥ base tier → no change
-                otherwise → model = P.tiers[kept tier]
-                C.prevMainModel is the model the previous turn actually ran on (after 10a/10b); an implementation keeps it as session state that survives a new process per turn (`-p --resume`) — the plugin keeps it in `$.state` as `prevMainModel` with `lasts: transcript`.
-                otherwise → model = P.tiers[tier]
-11 subagent: model = P.tiers[tier], effort, agent = P.roles[role].agent
+```mermaid
+flowchart TD
+    A["answers A"] --> S1{"1 kind present and<br/>confidence ≥ 0.5"}
+    S1 -- no --> N["none (fail-open)<br/>10b keep previous lower model"]
+    S1 -- yes --> S2["2 flags<br/>heavy·risky·prose ≥ 0.7 · offTopic continuity < 0.3<br/>deep depth ≥ 2.5 · shallow ≤ 0.5"]
+    S2 --> S3["3 base kinds[kind]<br/>placement·tier·role·effort"]
+    S3 --> S4["3a-6 delegation<br/>not heavy → inline · roleWhen · delegateWhen<br/>offTopic → session / delegate"]
+    S4 --> S7["7 tier shift<br/>deep up · shallow down"]
+    S7 --> S8["8-9 safety<br/>risky → deep·high·confirm·inline<br/>neverDelegate → inline"]
+    S8 --> S9["9a expert ≥ main tier<br/>main on top → inline·xhigh"]
+    S9 --> S10["10 main effort<br/>raise ≥ 0.3 · lower ≥ 0.6"]
+    S10 --> S10a["10a main model<br/>inline only, downwards only<br/>no change on deep turns"]
+    S10a --> S11["11 subagent model·effort·agent<br/>role not in roster → no delegation"]
 ```
 
-`floor(x + 0.5)`, not `round`: languages disagree on .5. A classifier without confidence (a harness's built-in one) yields an **advisory** decision: suggest and raise only, never lower or enforce.
+`floor(x + 0.5)`, not `round`. Raising and lowering need different confidence (asymmetric: a wrong downgrade costs more). A classifier without confidence yields an **advisory** decision: suggest and raise only. Undecided turns (10b) keep the previous lower model when depth < 1.0 (floor balanced); `prevMainModel` is session state.
 
 Default matrix:
 
