@@ -53,10 +53,10 @@
 터미널 세션에서:
 
 ```
-/plugin install jao-orchestrator --marketplace ysu7120-lab/Jev-Agent-auto-ocastration
+/plugin install jao-orchestrator --marketplace ysu7120-lab/Jev-Agent-auto-orchestration
 ```
 
-데스크톱 앱: 프롬프트 옆 **+** → **Plugins** → **Add marketplace** 에 `ysu7120-lab/Jev-Agent-auto-ocastration` → **Add plugin**.
+데스크톱 앱: 프롬프트 옆 **+** → **Plugins** → **Add marketplace** 에 `ysu7120-lab/Jev-Agent-auto-orchestration` → **Add plugin**.
 
 개발 중이라면 `claude --plugin-dir plugins/jao-orchestrator`.
 

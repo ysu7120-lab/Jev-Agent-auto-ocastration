@@ -44,13 +44,13 @@ All roster agents inherit MCP connector tools and are told never to send, post o
 
 1. In a Claude Code terminal session:
    ```
-   /plugin install jao-orchestrator --marketplace ysu7120-lab/Jev-Agent-auto-ocastration
+   /plugin install jao-orchestrator --marketplace ysu7120-lab/Jev-Agent-auto-orchestration
    ```
 2. Or from a shell:
    ```
-   claude plugin install jao-orchestrator --marketplace ysu7120-lab/Jev-Agent-auto-ocastration
+   claude plugin install jao-orchestrator --marketplace ysu7120-lab/Jev-Agent-auto-orchestration
    ```
-3. Or in the desktop app: **+** next to the prompt box → **Plugins** → **Add marketplace** with `ysu7120-lab/Jev-Agent-auto-ocastration` → **Add plugin**.
+3. Or in the desktop app: **+** next to the prompt box → **Plugins** → **Add marketplace** with `ysu7120-lab/Jev-Agent-auto-orchestration` → **Add plugin**.
 
 Development: `claude --plugin-dir plugins/jao-orchestrator`, or put the absolute path in `CLAUDE_CODE_PLUGIN_DIRS` in the `env` block of `~/.claude/settings.json` for the desktop app. Needs Claude Code 2.1.330 or later.
 
@@ -164,4 +164,4 @@ claude plugin validate plugins/jao-orchestrator
 
 The repository carries only what the plugin needs to run (the `spec/` standard, the plugin, the docs). Tests, the measurement harness and raw results stay local.
 
-[PolyForm Noncommercial 1.0.0](../../LICENSE): free for personal, research and noncommercial-organization use; **no commercial use** without a separate agreement with the copyright holder. Part of [Jev-Agent-auto-ocastration](../../README.md).
+[PolyForm Noncommercial 1.0.0](../../LICENSE): free for personal, research and noncommercial-organization use; **no commercial use** without a separate agreement with the copyright holder. Part of [Jev-Agent-auto-orchestration](../../README.md).

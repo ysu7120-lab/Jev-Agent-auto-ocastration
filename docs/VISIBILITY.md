@@ -15,7 +15,7 @@
 - 패널·`/tasks` 목록에서는 **끝난 뒤 약 30초** 후 빠진다(메시지를 보내면 더 오래). 2.1.319 이후 `/tasks` 에서 일부 끝난 에이전트의 기록을 다시 열 수 있다 ([sub-agents](https://code.claude.com/docs/en/sub-agents)).
 - 디스크에는 남는다. 이 세션에서 실제로 확인한 파일:
   ```
-  ~/.claude/projects/C--workspace-Jev-Agent-auto-ocastration/<세션 id>/subagents/
+  ~/.claude/projects/<프로젝트 경로>/<세션 id>/subagents/
     agent-ab5c10e6155282116.jsonl        전문 (202 KB, user/assistant/api-request 행 61개)
     agent-ab5c10e6155282116.meta.json    {"agentType":"jao-orchestrator:scout","description":"Survey Claude Code routing tools",
                                           "model":"sonnet","effort":"medium","requestShape":"background","finished":true, ...}
