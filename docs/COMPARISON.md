@@ -6,7 +6,7 @@
 > - 라우터의 핵심 원칙 4가지(가드된 모델 전환, 비대칭 임계값, fail-open, 위험 시 상향)는 옳아서 JAO 가 이어받았다.
 > - JAO 는 여기에 배치·역할·컨텍스트 보호·프로토콜 교육을 더했다. 두 플러그인은 충돌하므로 하나만 설치한다.
 
-비교 대상: [claude-code-templates `jev-model-router` v0.4.2](https://www.aitmpl.com/component/mods/productivity/jev-model-router) (2026-11-29 기준 소스 `hooks/jev-model-router.ts`, `hooks/policy.ts`).
+비교 대상: [claude-code-templates `jev-model-router` v0.4.2](https://www.aitmpl.com/component/mods/productivity/jev-model-router) (소스 `hooks/jev-model-router.ts`, `hooks/policy.ts`).
 
 ## 1. 맞는 지적
 
@@ -43,7 +43,7 @@ JAO 질문 세트로 한국어 40건(개발 15, 업무·글쓰기·개인 25)을
 
 | 원칙 | 이유 | JAO 에서 |
 |---|---|---|
-| **메인 모델은 내려갈 때만, 가드와 함께** (`routeMainModel` 2026-12-07 부터 기본 on — D-001 개정; jev-model-router 는 기본 off) | 세션 중간 교체는 캐시를 다시 쓰므로(복귀 턴당 ≈ $0.17) 가벼운 세션에서 이득이 크고(−33%), 올라가는 전환·어려운 턴은 가드가 막고 결정 없음 턴은 직전 낮은 모델 유지 | §7 규칙 1 · §5 10a·10b. `routeModel=false` 가 이전 동작 |
+| **메인 모델은 내려갈 때만, 가드와 함께** (`routeMainModel` 기본 on — D-001 개정; jev-model-router 는 기본 off) | 세션 중간 교체는 캐시를 다시 쓰므로(복귀 턴당 ≈ $0.17) 가벼운 세션에서 이득이 크고(−33%), 올라가는 전환·어려운 턴은 가드가 막고 결정 없음 턴은 직전 낮은 모델 유지 | §7 규칙 1 · §5 10a·10b. `routeModel=false` 가 이전 동작 |
 | **비대칭 임계값** (상향 0.3, 하향 0.6) | 어려운 일을 약하게 처리하는 실수가 더 비쌈 | 동일 값 |
 | **개방 실패 (fail-open)** | 분류기가 턴을 막으면 안 됨 | 동일. 시간 초과·오류·저신뢰 → 무변경 |
 | **위험 감지로 상향 강제** | 운영·돈·되돌릴 수 없는 변경은 절약 대상이 아님 | 동일 + "자동 위임 금지, 확인 요구" 추가 |

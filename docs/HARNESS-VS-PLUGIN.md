@@ -1,10 +1,10 @@
 # 플러그인(mod) vs 하네스 자체 수단 — 같은 JAO 를 어디에 구현하나
 
-질문(2026-12-02): "이 기능을 Claude 의 메인 하네스 형태로 쓰면 플러그인 없이도 충분히 적용 가능할 것이다. 플러그인과 하네스 구현의 차별점은?"
+질문: "이 기능을 Claude 의 메인 하네스 형태로 쓰면 플러그인 없이도 충분히 적용 가능할 것이다. 플러그인과 하네스 구현의 차별점은?"
 
 **짧은 답**: 맞다. JAO 의 L1(분류 + 힌트)과 L2 의 서브에이전트 부분은 플러그인 없이 Claude Code 의 공식 설정 훅만으로 구현된다. 플러그인이 더 하는 것은 **메인 턴의 effort 조절, 화면(밴드·패널·상태 줄), `/jao` 명령, 인프로세스 상태** 네 가지다. 그리고 JAO 의 핵심 가치인 질문 세트·정책·준수 벡터는 어느 쪽에도 속하지 않는 **규격** 이라, 구현 방식은 바꿔 끼울 수 있다.
 
-근거: 이 빌드(2.1.330)의 엔진 타입 선언(`ClassicResultFields`, `PreToolUseResult`), 공식 문서 [hooks](https://code.claude.com/docs/en/hooks) · [statusline](https://code.claude.com/docs/en/statusline) · [mods](https://code.claude.com/docs/en/plugins/mods/overview) · [Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) · [model-config](https://code.claude.com/docs/en/model-config). 2026-12-02 확인.
+근거: 이 빌드(2.1.330)의 엔진 타입 선언(`ClassicResultFields`, `PreToolUseResult`), 공식 문서 [hooks](https://code.claude.com/docs/en/hooks) · [statusline](https://code.claude.com/docs/en/statusline) · [mods](https://code.claude.com/docs/en/plugins/mods/overview) · [Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) · [model-config](https://code.claude.com/docs/en/model-config). 확인.
 
 ## 1. 다섯 가지 구현 자리
 
@@ -28,7 +28,7 @@
 
 ## 2. 축별로 본 차별점
 
-**1) 할 수 있는 일의 경계.** 클래식 훅으로 못 하는 것은 정확히 하나, **메인 턴의 effort·모델** 이다. `UserPromptSubmit` 은 맥락을 붙이고 막을 수만 있고, `PreModelSwitch` 는 모델 교체를 막을 수만 있다(엔진 타입 `ClassicResultFields` 에 그 외 필드가 없다). JAO 의 절감 중 "chat·lookup·edit 턴에서 메인 effort 를 low 로"는 플러그인(또는 SDK)에서만 된다. 서브에이전트 쪽은 둘 다 된다: `PreToolUse` 의 `updatedInput` 이 "도구 인자를 통째로 바꾸고 스키마로 검증"하므로 Agent 호출의 `model`·`effort` 를 쓸 수 있다. 단, auto mode 에서는 훅이 입력을 바꾼 호출이 실행되지 않는다(D-016, 2026-12-09 확인). 그래서 플러그인 0.8.3 은 입력을 고쳐 쓰지 않고 `agent.spawn` 에서 로스터 에이전트의 모델만 맞춘다; 클래식 훅 구현도 auto mode 에서는 힌트로 알리는 방식만 쓸 수 있다.
+**1) 할 수 있는 일의 경계.** 클래식 훅으로 못 하는 것은 정확히 하나, **메인 턴의 effort·모델** 이다. `UserPromptSubmit` 은 맥락을 붙이고 막을 수만 있고, `PreModelSwitch` 는 모델 교체를 막을 수만 있다(엔진 타입 `ClassicResultFields` 에 그 외 필드가 없다). JAO 의 절감 중 "chat·lookup·edit 턴에서 메인 effort 를 low 로"는 플러그인(또는 SDK)에서만 된다. 서브에이전트 쪽은 둘 다 된다: `PreToolUse` 의 `updatedInput` 이 "도구 인자를 통째로 바꾸고 스키마로 검증"하므로 Agent 호출의 `model`·`effort` 를 쓸 수 있다. 단, auto mode 에서는 훅이 입력을 바꾼 호출이 실행되지 않는다(D-016). 그래서 플러그인 0.8.3 은 입력을 고쳐 쓰지 않고 `agent.spawn` 에서 로스터 에이전트의 모델만 맞춘다; 클래식 훅 구현도 auto mode 에서는 힌트로 알리는 방식만 쓸 수 있다.
 
 **2) 보이는 것.** 클래식 훅은 화면이 없다. `statusLine` 은 "stdin 의 세션 JSON 을 받아 stdout 에 찍는 것"을 보여 주는 표시 전용이라, 훅이 결정을 파일에 쓰고 상태 줄 스크립트가 읽는 우회가 최선이다. [UI-REFERENCES.md](UI-REFERENCES.md) 의 밴드·패널·도구 행 장식은 플러그인에서만 된다.
 
@@ -49,7 +49,7 @@
 
 ## 4. 검증: 플러그인 vs "사용자가 하네스에 직접 적은 배정 규칙"
 
-비교 기준(2026-12-03 에 확정): JAO 플러그인과, **다른 사용자들이 지금 하는 방식** — CLAUDE.md 나 에이전트 `description` 에 "이런 질문이면 서브에이전트를 어떤 모델로"라고 적어 두고 모델이 스스로 배정하게 하는 것. (JAO 를 클래식 훅으로 옮긴 경우가 아니다. 그 경우는 정의가 같은 규격에서 오므로 아래 결과가 그대로 적용된다.)
+비교 기준: JAO 플러그인과, **다른 사용자들이 지금 하는 방식** — CLAUDE.md 나 에이전트 `description` 에 "이런 질문이면 서브에이전트를 어떤 모델로"라고 적어 두고 모델이 스스로 배정하게 하는 것. (JAO 를 클래식 훅으로 옮긴 경우가 아니다. 그 경우는 정의가 같은 규격에서 오므로 아래 결과가 그대로 적용된다.)
 
 **주장 1. "직접 적는 방식은 커스텀하고 설정을 배워야 하지만, 플러그인은 설치만으로 끝난다."** → **맞다.**
 직접 하려면 사용자가 (a) 분류 체계를 스스로 설계하고, (b) `.claude/agents/*.md` 를 frontmatter(`model`, `effort`, `tools`) 규칙에 맞춰 쓰고, (c) CLAUDE.md 에 배정 규칙을 적고, (d) 모델이 규칙을 지키는지 지켜보며 문구를 고쳐야 한다. 아래 실험이 보여 주듯 (a)와 (c)의 품질이 결과를 좌우하는데, 좋은 정의를 쓰는 일 자체가 학습을 요구한다. 플러그인은 분류 체계·정의·역할 로스터·프로토콜을 한 묶음으로 설치하고, 사용자가 추가로 주는 것은 TypeSafe 키 하나다.
