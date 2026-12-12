@@ -114,6 +114,26 @@ Options live under `pluginConfigs.<plugin id>.options` in `~/.claude/settings.js
 | `hintInline` | `false` | Also hint on inline turns |
 | `relayHandback` | `false` | D-011: relay a compliant handback (≤ 15 lines) verbatim under a one-line lead-in |
 
+### Optional extensions (all off by default)
+
+Three features beyond routing, each its own switch (D-018 – D-020). They use the same Jev key and endpoint as the router, and each needs a TypeSafe key: the built-in classifier cannot answer their questions.
+
+| Option | Default | Description |
+|---|---|---|
+| `renderEnabled` | `false` | `/jao render [md\|html\|json] [n]`: the n-th latest answer is cut into blocks by a parser, Jev picks a catalog component for each block that has a real alternative (callout, steps, key-value table, list), a renderer lays it out as markdown, a self-contained HTML file, or a json-render-style spec |
+| `renderMinConfidence` · `renderMaxBlocks` · `renderDir` | `0.5` · `24` · — | Confidence bar for a pick, blocks asked per answer, folder for the HTML file (default `<config root>/jao/render`) |
+| `backendEnabled` | `false` | Registers the `jao_backend_scaffold` tool and `/jao backend`: the model writes a JSON *decision spec* (Jev questions + routing rules), the plugin validates it against a catalog and generates a dependency-free Node service with tests |
+| `compactWithJev` | `false` | When the conversation is compacted (`/compact` or the automatic threshold) every tool call and result is scored by Jev; stale ones are dropped or cut to their head, everything kept stays verbatim. Falls back to the engine's summary on any failure or when too little is saved |
+| `compactKeepThreshold` · `compactPreserveRecent` · `compactMinReduction` | `0.5` · `6` · `0.25` | Keep bar · newest messages never touched · smallest saving worth applying |
+| `compactMaxStateTokens` · `compactMaxRequestTokens` · `compactTruncateHead` | `25000` · `30000` · `300` | Size the conversation is shrunk to for Jev · size of one request · characters kept of a cut result |
+| `extensionTimeoutMs` | `8000` | Latency budget of `/jao render`'s request (compaction waits 3×) |
+
+**Render.** Jev cannot write text, so it never does: it only chooses *how* a block is shown, and the block's own words are copied by the parser. A spec is `{ root, elements }` with components from a fixed catalog (`Page` `Heading` `Text` `List` `Steps` `Table` `KeyValue` `Code` `Callout` `Divider`); anything else is refused, and both renderers escape every value and emit no link, image or script. A failed Jev call leaves each block in the markup it came in.
+
+**Backend.** The model is constrained to a vocabulary of decision patterns from TypeSafe's pattern guide: a cheap `noul` screen first (`stage` 1) so the expensive questions (`stage` 2) are only paid for when a step that is reached needs them, confidence-gated routing (`confidenceBelow`), thresholds (`gte`/`lt`), choice matching (`is`/`in`). `/jao backend` prints the format, `/jao backend example` a full spec, `/jao backend new <dir> [spec.json]` generates by hand. The tool writes only `decision-spec.json`, `server.mjs`, `server.test.mjs` and `README.md` under a relative folder, and never over existing files unless asked. In the generated folder `node --test` runs the spec's `examples` against a fake Jev (no key, no network); `node server.mjs` serves it.
+
+**Compaction.** Method after [fast-jev-compaction](https://github.com/tamaratran/fast-jev-compaction) (MIT): two `noul` questions per tool call — keep the call? keep its full result? — over a copy of the conversation in which tool results are reduced to their sizes. Text of either role is never rewritten; the first message and the newest `compactPreserveRecent` are pinned. Subagent transcripts and `precompute` runs are left to the engine.
+
 ### Display
 
 | Option | Default | Description |
@@ -132,7 +152,7 @@ Options live under `pluginConfigs.<plugin id>.options` in `~/.claude/settings.js
 | Agent row note | Dim note on what the router did to the call |
 
 ```
-JAO 0.8.5 · 준비 · Jev(typesafe) · 한국어 · active
+JAO 0.9.0 · 준비 · Jev(typesafe) · 한국어 · active
 JAO · 만들기 → worker 위임 (sonnet/high) · 0.2s
 JAO · 결정 적용: worker sonnet/high
 ```
@@ -153,7 +173,7 @@ JAO · 결정 적용: worker sonnet/high
 
 ## Privacy
 
-With a key set, the prompt and (with `contextWindow` > 0) the last few user requests, each cut to 160 characters, go to the Jev backend. Set `contextWindow` to 0 (prompt only), point `typesafeBaseUrl` at your own gateway, or set `provider` to `builtin` (nothing sent). Hints and logs never carry the user's text.
+With a key set, the prompt and (with `contextWindow` > 0) the last few user requests, each cut to 160 characters, go to the Jev backend. Set `contextWindow` to 0 (prompt only), point `typesafeBaseUrl` at your own gateway, or set `provider` to `builtin` (nothing sent). Hints and logs never carry the user's text. The optional extensions send more, and only when switched on: `/jao render` sends the block text of the answer being rendered, `compactWithJev` sends the conversation with every tool result reduced to its size on each compaction, and a generated backend sends each route's `state` fields to the Jev API when it runs.
 
 ## Develop
 

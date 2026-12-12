@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.8.5-059669" alt="version 0.8.5" />
+  <img src="https://img.shields.io/badge/version-0.9.0-059669" alt="version 0.9.0" />
   <img src="https://img.shields.io/badge/Claude%20Code-plugin-334155" alt="Claude Code plugin" />
   <img src="https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4%20%EC%8B%A4%EC%B8%A1-40%2F40-2563eb" alt="한국어 실측 40/40" />
   <img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-64748b" alt="license PolyForm Noncommercial 1.0.0" />
@@ -83,8 +83,20 @@
 
 ### 쓰는 법
 
-- 세션 안 명령: `/jao status` · `/jao last` · `/jao stats` · `/jao band` · `/jao off`
+- 세션 안 명령: `/jao status` · `/jao last` · `/jao stats` · `/jao band` · `/jao off` (켜 둔 선택 기능: `/jao render` · `/jao backend`)
 - 라우팅 결정은 프롬프트 위 밴드와 Agent 행에 사람 말로 표시됩니다.
+
+### 선택 기능 (기본 꺼짐)
+
+라우팅과 별개로 Jev 를 쓰는 세 기능이 있고, 각각 옵션 하나로 켜고 끕니다. 모두 TypeSafe 키가 필요합니다.
+
+| 옵션 | 하는 일 |
+|---|---|
+| `renderEnabled` | `/jao render` — 마지막 답변을 블록으로 나눠 Jev 가 블록마다 표현 형식(주의 상자·단계·항목표·목록)을 고르고, 마크다운·HTML·JSON 스펙으로 그립니다. 글은 Jev 가 쓰지 않고 원문 그대로 옮깁니다 ([json-render](https://json-render.dev/) 의 카탈로그 방식) |
+| `backendEnabled` | `jao_backend_scaffold` 도구와 `/jao backend` — 모델이 결정 스펙(Jev 질문 + 분기 규칙)을 쓰면 검증해 의존성 없는 Node 서비스와 테스트를 생성합니다 (TypeSafe 패턴 가이드의 noul 선별·신뢰도 라우팅 등) |
+| `compactWithJev` | 압축 시 도구 호출·결과를 Jev 가 채점해 낡은 것만 지우거나 앞부분만 남기고, 남는 것은 원문 그대로 둡니다 ([fast-jev-compaction](https://github.com/tamaratran/fast-jev-compaction) 방식) |
+
+옵션 전체와 동작은 [플러그인 README](plugins/jao-orchestrator/README.md#optional-extensions-all-off-by-default), 결정 기록은 [D-018~D-020](docs/DECISIONS.md).
 
 ### 시작하기
 
@@ -333,14 +345,14 @@ spec/                         표준 (하네스 독립)
   intents.ko.json / .en.json  Jev 질문 세트: 분류의 정의 (한국어 기본, 어미 단서 포함 · 영어 세트 동일 구조)
   routing-policy.default.json 기본 라우팅 정책: 결정의 정의 (0.4.0)
   vectors.json                준수 벡터 50개: 어떤 구현이든 통과해야 함
-plugins/jao-orchestrator/     Claude Code 참조 구현 (준수 레벨 L2, 0.8.5)
+plugins/jao-orchestrator/     Claude Code 참조 구현 (준수 레벨 L2, 0.9.0)
   .claude-plugin/plugin.json  매니페스트: 옵션과 기본값
   hooks/                      policy.ts(결정) · jev.ts(API) · jao-orchestrator.tsx(훅) · ui-text.ts(사용자용 문구) · generated.ts(spec 생성물)
   agents/                     scout · worker · expert · writer
   skills/jao-protocol/SKILL.md         메인 모델이 따르는 위임·핸드백 프로토콜
 tools/sync_intents.py         spec JSON → generated.ts
 docs/COMPARISON.md            jev-model-router 와의 비교
-docs/DECISIONS.md             설계 결정 기록 D-001~D-017 (메인 모델 전환은 내려갈 때만·가드와 함께)
+docs/DECISIONS.md             설계 결정 기록 D-001~D-021 (메인 모델 전환은 내려갈 때만·가드와 함께)
 docs/MEASUREMENT.md           결과 측정 방향과 경과 (지표 · 기준선 · 3단계 방법 · 측정 v3 결과)
 docs/UI-REFERENCES.md         라우팅 결정을 보여 주는 UI 사례와 JAO 적용안
 docs/VISIBILITY.md            서브에이전트 가시성: 지금 보이는 곳 · 기록 위치 · 연결 세션 매핑 설계안(보류)

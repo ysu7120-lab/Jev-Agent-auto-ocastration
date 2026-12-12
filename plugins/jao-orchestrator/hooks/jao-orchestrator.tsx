@@ -24,6 +24,15 @@
  *   (AbovePrompt,  words, and a note under each Agent call's row saying what
  *   ToolUse)       the router did to it                              showBand
  *
+ * Three optional extensions, all off by default (D-018..D-020), each its own
+ * switch and each using the same Jev key and endpoint as the router:
+ *   /jao render    a catalog-constrained rendering of the last answer —
+ *                  Jev picks the component per block              renderEnabled
+ *   jao_backend_scaffold  a tool that turns a decision spec into a
+ *                  Jev-backed Node service                        backendEnabled
+ *   session.compact  replaces the engine's summary with Jev's keep/drop
+ *                  verdicts on tool calls, everything kept verbatim compactWithJev
+ *
  * What it writes in the transcript is shaped by `logStyle`: `plain` (a
  * sentence a newcomer can read), `technical` (the numbers line) or `both`.
  * All wording lives in ui-text.ts.
@@ -55,6 +64,12 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderNode } from 'claude-code'
 import { DEFAULT_POLICY, INTENTS, SPEC_VERSION } from './generated'
 import { DEFAULT_BASE_URL, DEFAULT_MODEL, averageAnswers, builtinAnswers, endpoint, parseAnswers, requestBody, requestHeaders } from './jev'
+import { askBody, parseWireAnswers } from './jev-ask'
+import type { WireAnswers, WireQuestion } from './jev-ask'
+import { compactMessages } from './compaction'
+import type { CompactMessage } from './compaction'
+import { SPEC_FORMAT, EXAMPLE_SPEC, generateFiles, safeRelativeDir, validateServiceSpec } from './backend'
+import { planRender, renderHtml, renderMarkdown } from './render'
 import {
   KINDS,
   bareCommand,
@@ -93,7 +108,7 @@ import type { AgentNote } from './ui-text'
 const TAG = '[jao]'
 const ROSTER_PREFIX = 'jao-orchestrator:'
 /** The plugin's own version (plugin.json); SPEC_VERSION is the standard's. */
-const PLUGIN_VERSION = '0.8.5'
+const PLUGIN_VERSION = '0.9.0'
 const CONTEXT_CHARS = 160
 /** How much of the assistant's last message goes out as `state.offer` on a short approval (D-011). */
 const OFFER_CHARS = 300
@@ -141,6 +156,23 @@ interface Config {
   logStyle: LogStyle
   showBand: boolean
   policy: Policy
+  /** D-018: `/jao render`. */
+  renderEnabled: boolean
+  renderMinConfidence: number
+  renderMaxBlocks: number
+  renderDir: string
+  /** D-019: the `jao_backend_scaffold` tool. */
+  backendEnabled: boolean
+  /** D-020: replace the engine's compaction summary with Jev's verdicts on tool calls. */
+  compactWithJev: boolean
+  compactKeepThreshold: number
+  compactPreserveRecent: number
+  compactMinReduction: number
+  compactMaxStateTokens: number
+  compactMaxRequestTokens: number
+  compactTruncateHead: number
+  /** Latency budget of the extensions' Jev calls (render, compaction), in ms. */
+  extensionTimeoutMs: number
 }
 
 /** How the transcript lines read: a sentence, the numbers line, or the sentence with the numbers under it. */
@@ -269,6 +301,19 @@ function readConfig(options: Record<string, unknown>): Config {
     logStyle: ((v) => (v === 'technical' || v === 'both' ? v : 'plain'))(text('logStyle', 'plain')),
     showBand: flag('showBand', true),
     policy,
+    renderEnabled: flag('renderEnabled', false),
+    renderMinConfidence: Math.min(1, Math.max(0, number('renderMinConfidence', 0.5))),
+    renderMaxBlocks: Math.min(60, Math.max(1, Math.floor(number('renderMaxBlocks', 24)))),
+    renderDir: text('renderDir', ''),
+    backendEnabled: flag('backendEnabled', false),
+    compactWithJev: flag('compactWithJev', false),
+    compactKeepThreshold: Math.min(1, Math.max(0, number('compactKeepThreshold', 0.5))),
+    compactPreserveRecent: Math.max(2, Math.floor(number('compactPreserveRecent', 6))),
+    compactMinReduction: Math.min(1, Math.max(0, number('compactMinReduction', 0.25))),
+    compactMaxStateTokens: Math.max(2000, Math.floor(number('compactMaxStateTokens', 25000))),
+    compactMaxRequestTokens: Math.max(4000, Math.floor(number('compactMaxRequestTokens', 30000))),
+    compactTruncateHead: Math.max(50, Math.floor(number('compactTruncateHead', 300))),
+    extensionTimeoutMs: Math.max(1000, Math.floor(number('extensionTimeoutMs', 8000))),
   }
 }
 
@@ -401,6 +446,52 @@ async function classify(
     return answers
   } catch (error) {
     return fail(`built-in classifier failed: ${String(error)}`)
+  }
+}
+
+/**
+ * One System One request with questions the caller made up (the extensions').
+ * Needs a TypeSafe key — the built-in classifier cannot answer these. Throws on
+ * a missing key, a timeout, an HTTP error or an unreadable response; every
+ * caller treats that as "leave it as it was".
+ */
+async function jevAsk(
+  $: EngineInterface,
+  config: Config,
+  state: State,
+  jevState: unknown,
+  questions: Record<string, WireQuestion>,
+  timeoutMs: number,
+): Promise<WireAnswers> {
+  await resolveBackend($, config, state)
+  if (config.provider !== 'typesafe') throw new Error('no TypeSafe key (set typesafeApiKey or TYPESAFE_API_KEY)')
+  const call = async (): Promise<WireAnswers> => {
+    const response = await $.http.fetch(config.url, { method: 'POST', headers: requestHeaders(config.apiKey), body: askBody(config.jevModel, jevState, questions) })
+    if (!response.ok) throw new Error(`jev responded ${response.status}`)
+    const answers = parseWireAnswers(response.text)
+    if (!answers) throw new Error('jev answered in an unexpected shape')
+    return answers
+  }
+  const settled = await Promise.race([call(), $.clock.sleep(timeoutMs)])
+  if (settled === undefined) throw new Error(`jev request passed ${timeoutMs}ms`)
+  return settled as WireAnswers
+}
+
+/** The text of the nth most recent assistant message (1 = the last), or null. */
+async function nthAssistantText($: EngineInterface, n: number): Promise<string | null> {
+  const rows = await $.session.messages()
+  const texts = (Array.isArray(rows) ? rows : []).filter((r) => r.role === 'assistant' && typeof r.text === 'string' && r.text.trim() !== '').map((r) => r.text)
+  return texts[texts.length - n] ?? null
+}
+
+/** A folder for generated files: the option, else `<config root>/jao/<leaf>`; null when neither is known. */
+async function dataDir($: EngineInterface, configured: string, leaf: string): Promise<string | null> {
+  if (configured) return configured.replace(/[\\/]+$/, '')
+  try {
+    const root = (await $.session.info()).configRoot
+    return root ? `${root.replace(/[\\/]+$/, '')}/jao/${leaf}` : null
+  } catch {
+    return null
   }
 }
 
@@ -562,8 +653,9 @@ function statusText(config: Config, state: State, enabled: boolean): string {
     `JAO ${PLUGIN_VERSION} (spec ${SPEC_VERSION}) · ${enabled ? 'on' : 'off'} · mode ${config.mode} · locale ${config.locale} · question set ${config.specHash}`,
     `backend: ${config.provider === 'typesafe' ? `typesafe ${config.url} (${config.jevModel}${config.classifySamples > 1 ? ` × ${config.classifySamples} samples` : ''})` : 'built-in classifier (advisory only)'}${state.breaker.open ? ' · BREAKER OPEN (passthrough; /jao on resets)' : ''}`,
     `tiers: fast=${p.tiers.fast} balanced=${p.tiers.balanced} deep=${p.tiers.deep} apex=${p.tiers.apex}${p.apexEnabled ? '' : ' (off)'}`,
-    `switches: mainEffort=${config.routeMainEffort} mainModel=${config.routeMainModel} modelGuard=${config.policy.main.modelSwitchGuard === true} sticky=${config.policy.main.stickyModel === true} subagents=${config.routeSubagents} enforceRoster=${config.enforceRoster} hints=${config.injectHints} relay=${config.policy.handback.relayVerbatim === true} heavyOnly=${config.policy.modifiers.delegate?.baseRequiresHeavy === true} approval=${config.policy.approval?.sendOffer === true} delegateEffort=${config.policy.main.delegateEffort} contextWindow=${config.contextWindow} maxSubagentRoutesPerTurn=${config.maxSubagentRoutesPerTurn}`,
+    `switches: mainEffort=${config.routeMainEffort} mainModel=${config.routeMainModel} modelGuard=${config.policy.main.modelSwitchGuard === true} sticky=${config.policy.main.stickyModel === true} subagents=${config.routeSubagents} enforceRoster=${config.enforceRoster} hints=${config.injectHints} relay=${config.policy.handback.relayVerbatim === true} heavyOnly=${config.policy.modifiers.delegate?.baseRequiresHeavy === true} approval=${config.policy.approval?.sendOffer === true} delegateEffort=${config.policy.main.delegateEffort} contextWindow=${config.contextWindow}`,
     `ledger: ${config.recordStats ? (state.ledgerFile || '(resolved on first write)') : 'off (recordStats)'}`,
+    `extensions: render=${config.renderEnabled ? 'on' : 'off'} backend=${config.backendEnabled ? 'on' : 'off'} compaction=${config.compactWithJev ? 'on' : 'off'}`,
     last ? `last: ${last.plain}` : 'last: none yet',
   ].join('\n')
 }
@@ -597,6 +689,96 @@ function noteAgent($: EngineInterface, state: State, id: string | undefined, not
   redraw($)
 }
 
+const BACKEND_TOOL = 'jao_backend_scaffold'
+
+/** `/jao render [md|html|json] [n]`: the nth most recent answer, laid out by the catalog (D-018). */
+async function renderCommand($: EngineInterface, config: Config, state: State, args: readonly string[]): Promise<string> {
+  const ko = config.locale === 'ko'
+  if (!config.renderEnabled) return ko ? `${TAG} render 는 꺼져 있습니다 (옵션 renderEnabled)` : `${TAG} render is off (option renderEnabled)`
+  const format = args.map((a) => a.toLowerCase()).find((a) => a === 'md' || a === 'html' || a === 'json') ?? 'md'
+  const n = Math.max(1, Math.floor(Number(args.find((a) => /^\d+$/.test(a))) || 1))
+  let source: string | null = null
+  try {
+    source = await nthAssistantText($, n)
+  } catch {
+    source = null
+  }
+  if (!source) return ko ? `${TAG} 렌더할 어시스턴트 답변이 없습니다` : `${TAG} no assistant answer to render`
+  let jevNote = ''
+  const result = await planRender(
+    source,
+    (jevState, questions) => jevAsk($, config, state, jevState, questions, config.extensionTimeoutMs),
+    { locale: config.locale, minConfidence: config.renderMinConfidence, maxBlocks: config.renderMaxBlocks },
+  )
+  if (result.jevError) jevNote = ko ? ` · Jev 실패(${result.jevError}) — 원래 서식 그대로` : ` · Jev failed (${result.jevError}), original markup kept`
+  const footer = ko
+    ? `JAO render · 블록 ${result.blocks}개 중 Jev 가 ${result.decided}/${result.asked}개 표현 결정${jevNote}`
+    : `JAO render · ${result.blocks} blocks, Jev decided ${result.decided} of ${result.asked}${jevNote}`
+  if (format === 'json') return `\`\`\`json\n${JSON.stringify(result.spec, null, 2)}\n\`\`\`\n${footer}`
+  if (format === 'html') {
+    const dir = await dataDir($, config.renderDir, 'render')
+    if (!dir) return ko ? `${TAG} HTML 을 저장할 위치를 알 수 없습니다 (옵션 renderDir)` : `${TAG} no place to save the HTML (option renderDir)`
+    const file = `${dir}/render-${await $.clock.now()}.html`
+    await $.fs.write(file, renderHtml(result.spec, config.locale))
+    return ko ? `${footer}\n저장: ${file}` : `${footer}\nsaved: ${file}`
+  }
+  return `${renderMarkdown(result.spec, config.locale)}\n\n_${footer}_`
+}
+
+/** The tool's work: validate the model's spec, then write the four files (never over existing ones unless asked). */
+async function scaffold($: EngineInterface, config: Config, input: Record<string, unknown>): Promise<string> {
+  let spec: unknown = input.spec
+  if (typeof spec === 'string') {
+    try {
+      spec = JSON.parse(spec)
+    } catch (error) {
+      return `✗ spec is not valid JSON: ${String(error)}`
+    }
+  }
+  const errors = validateServiceSpec(spec)
+  if (errors.length > 0) return `✗ the spec leaves the catalog — fix these and call again:\n${errors.slice(0, 20).map((x) => `- ${x}`).join('\n')}`
+  if (input.dryRun === true) return '✓ the spec is valid (dry run, nothing written)'
+  const dir = safeRelativeDir(input.dir)
+  if (!dir) return '✗ dir must be a relative folder name such as services/triage (no "..", no drive, no hidden folder)'
+  const files = generateFiles(spec, config.locale)
+  if (input.overwrite !== true) {
+    const taken: string[] = []
+    for (const f of files) if (await $.fs.exists(`${dir}/${f.path}`)) taken.push(f.path)
+    if (taken.length > 0) return `✗ ${dir} already has ${taken.join(', ')}; pass overwrite: true to replace them, or pick another dir`
+  }
+  for (const f of files) await $.fs.write(`${dir}/${f.path}`, f.content)
+  return [
+    `✓ wrote ${files.length} files to ${dir}/: ${files.map((f) => f.path).join(', ')}`,
+    `Check it:  cd ${dir} && node --test      (the spec's examples against a fake Jev; no key, no network)`,
+    `Run it:    TYPESAFE_API_KEY=… node server.mjs      (PORT sets the port; the questions are sent to api.typesafe.ai)`,
+    'Change behaviour by editing decision-spec.json, not server.mjs.',
+  ].join('\n')
+}
+
+/** `/jao backend [catalog|example|new <dir> [spec.json]]`. */
+async function backendCommand($: EngineInterface, config: Config, args: readonly string[]): Promise<string> {
+  const ko = config.locale === 'ko'
+  if (!config.backendEnabled) return ko ? `${TAG} backend 는 꺼져 있습니다 (옵션 backendEnabled)` : `${TAG} backend is off (option backendEnabled)`
+  const sub = (args[0] ?? 'catalog').toLowerCase()
+  if (sub === 'example') return `\`\`\`json\n${JSON.stringify(EXAMPLE_SPEC, null, 2)}\n\`\`\``
+  if (sub === 'new') {
+    const dir = args[1]
+    if (!dir) return `${TAG} usage: /jao backend new <dir> [spec.json]`
+    let spec: unknown = EXAMPLE_SPEC
+    if (args[2]) {
+      try {
+        spec = JSON.parse(await $.fs.read(args[2]))
+      } catch (error) {
+        return `${TAG} cannot read ${args[2]}: ${String(error)}`
+      }
+    }
+    return scaffold($, config, { spec, dir })
+  }
+  return ko
+    ? `JAO backend · 모델이 아래 형식의 결정 스펙을 쓰고 ${BACKEND_TOOL} 도구로 서비스를 만듭니다. 예시는 /jao backend example, 직접 만들려면 /jao backend new <폴더> [스펙.json]\n\n${SPEC_FORMAT}`
+    : `JAO backend · the model writes a decision spec in this format and builds the service with the ${BACKEND_TOOL} tool. Example: /jao backend example; by hand: /jao backend new <dir> [spec.json]\n\n${SPEC_FORMAT}`
+}
+
 export const register: Register = (on, options) => {
   const config = readConfig(options)
   const pending = pendingDecisions()
@@ -626,14 +808,39 @@ export const register: Register = (on, options) => {
     try {
       await $.command.register({
         name: 'jao',
-        description: 'JAO router: status, on, off, last decisions, stats, band',
-        argumentHint: '[status|on|off|last|stats|band]',
+        description: 'JAO router: status, on, off, last decisions, stats, band; optional: render, backend',
+        argumentHint: '[status|on|off|last|stats|band|render [md|html|json] [n]|backend [catalog|example|new <dir> [spec.json]]]',
       })
     } catch (error) {
       // An engine without command registration, or one that refuses the name,
       // still routes; say so once, since /jao would otherwise go to the model
       // as a prompt with no sign of why.
       if (config.logDecisions) $.ui.log(`${TAG} /jao is not available in this session: ${String(error)}`)
+    }
+    if (config.backendEnabled) {
+      try {
+        await $.tool.register({
+          name: BACKEND_TOOL,
+          title: 'Scaffold a Jev decision service',
+          description:
+            'Generate a zero-dependency Node backend whose branching is decided by Jev (TypeSafe System One: noul / choice / score answers). You write a JSON decision spec; this validates it against the catalog (errors come back for you to fix) and writes decision-spec.json, server.mjs, server.test.mjs and README.md into `dir`. Never write server code yourself for this: the spec is the program.\n\n' +
+            SPEC_FORMAT,
+          searchHint: 'backend api server triage routing guardrail moderation webhook decision Jev scaffold',
+          whenToUse: 'The user asks for a backend, API or service that classifies, routes, screens or moderates requests with Jev.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              spec: { type: 'object', description: 'The decision spec (see the format in the tool description).' },
+              dir: { type: 'string', description: 'Folder to write, relative to the working directory, e.g. services/triage.' },
+              overwrite: { type: 'boolean', description: 'Replace files that already exist there. Default false.' },
+              dryRun: { type: 'boolean', description: 'Validate only; write nothing.' },
+            },
+            required: ['spec', 'dir'],
+          },
+        })
+      } catch (error) {
+        if (config.logDecisions) $.ui.log(`${TAG} backend tool is not available in this session: ${String(error)}`)
+      }
     }
     await resolveBackend($, config, state)
     announce($, config, state)
@@ -642,6 +849,9 @@ export const register: Register = (on, options) => {
 
   on('command.run', { command: 'jao' }, async ($, e) => {
     const arg = e.args.trim().toLowerCase()
+    const [verb, ...rest] = e.args.trim().split(/\s+/)
+    if (verb?.toLowerCase() === 'render') return { text: await renderCommand($, config, state, rest) }
+    if (verb?.toLowerCase() === 'backend') return { text: await backendCommand($, config, rest) }
     if (arg === 'on' || arg === 'off') {
       state.enabled = arg === 'on'
       if (arg === 'on') state.breaker.reset()
@@ -668,6 +878,62 @@ export const register: Register = (on, options) => {
       return { text: await ledgerSummary($, config, state) }
     }
     return { text: statusText(config, state, await isEnabled($, config, state)) }
+  })
+
+  // --- D-019: the scaffold tool the model calls -------------------------------
+  on('tool.run', { tool: 'mcp__jao-orchestrator__jao_backend_scaffold' }, async ($, e) => {
+    if (!config.backendEnabled) return { deny: 'jao backend is off (backendEnabled)' }
+    const input = ((e as unknown as { input?: Record<string, unknown> }).input ?? {}) as Record<string, unknown>
+    const text = await scaffold($, config, input)
+    return { result: { ok: !text.startsWith('✗') }, content: [{ type: 'text', text }] }
+  })
+
+  // --- D-020: compaction by verdict instead of by summary ----------------------
+  on('session.compact', async ($, e, next) => {
+    // Only the main conversation's own compactions (manual /compact, the engine's
+    // threshold, a plugin's); a precompute would spend Jev calls for a result the
+    // conversation may not keep, and a subagent's transcript is not the person's.
+    if (!config.compactWithJev || e.trigger === 'precompute' || e.agentId) return next(e)
+    if (!(await isEnabled($, config, state))) return next(e)
+    const tell = (line: string) => {
+      if (config.logDecisions) $.ui.log(`${TAG} ${line}`)
+    }
+    try {
+      await resolveBackend($, config, state)
+      if (config.provider !== 'typesafe') {
+        tell(config.locale === 'ko' ? '문맥 압축: TypeSafe 키가 없어 엔진 기본 요약을 씁니다' : 'compaction: no TypeSafe key, using the built-in summary')
+        return next(e)
+      }
+      const started = await $.clock.now()
+      const out = await compactMessages(e.messages as unknown as CompactMessage[], (jevState, questions) => jevAsk($, config, state, jevState, questions, config.extensionTimeoutMs * 3), {
+        keepThreshold: config.compactKeepThreshold,
+        preserveRecentMessages: config.compactPreserveRecent,
+        maxStateTokens: config.compactMaxStateTokens,
+        maxRequestTokens: config.compactMaxRequestTokens,
+        truncateHeadChars: config.compactTruncateHead,
+        locale: config.locale,
+      })
+      const s = out.stats
+      const pct = Math.round(s.reduction * 100)
+      const ms = (await $.clock.now()) - started
+      if (s.reduction < config.compactMinReduction) {
+        tell(
+          config.locale === 'ko'
+            ? `문맥 압축: 줄어든 양이 ${pct}% 로 기준(${Math.round(config.compactMinReduction * 100)}%) 미만이라 엔진 기본 요약을 씁니다 (도구 호출 ${s.calls}개)`
+            : `compaction: only ${pct}% smaller (bar ${Math.round(config.compactMinReduction * 100)}%), using the built-in summary (${s.calls} tool calls)`,
+        )
+        return next(e)
+      }
+      tell(
+        config.locale === 'ko'
+          ? `문맥 압축(Jev): 도구 호출 ${s.calls}개 중 유지 ${s.kept} · 앞부분만 ${s.truncated} · 제거 ${s.dropped}${s.unanswered ? ` · 미응답 ${s.unanswered}(그대로 둠)` : ''} · 약 ${s.tokensBefore.toLocaleString()} → ${s.tokensAfter.toLocaleString()} 토큰 (−${pct}%) · 요청 ${s.requests}회 · ${(ms / 1000).toFixed(1)}s`
+          : `compaction (Jev): of ${s.calls} tool calls kept ${s.kept} · head only ${s.truncated} · dropped ${s.dropped}${s.unanswered ? ` · unanswered ${s.unanswered} (left as is)` : ''} · ~${s.tokensBefore.toLocaleString()} → ${s.tokensAfter.toLocaleString()} tokens (−${pct}%) · ${s.requests} request(s) · ${(ms / 1000).toFixed(1)}s`,
+      )
+      return { messages: out.messages as unknown as typeof e.messages }
+    } catch (error) {
+      tell(config.locale === 'ko' ? `문맥 압축 실패 — 엔진 기본 요약으로 넘깁니다 (${String(error instanceof Error ? error.message : error)})` : `compaction failed, using the built-in summary (${String(error instanceof Error ? error.message : error)})`)
+      return next(e)
+    }
   })
 
   // --- classify the prompt, decide, hint ----------------------------------

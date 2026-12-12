@@ -1,6 +1,6 @@
 {
   "name": "jao-orchestrator",
-  "version": "0.8.5",
+  "version": "0.9.0",
   "description": "JAO (Jev Agent Auto-Orchestration) reference implementation. Classifies every prompt with TypeSafe's Jev decision model — kind of work, reasoning depth, reading load, risk, prose vs code, topic continuity — and decides where it runs (main loop, a roster subagent, a background subagent, or a new session), on which model tier and at what effort. Korean-first question set with an English set; protects the main session's context by delegating heavy and off-topic work and capping what comes back.",
   "author": {
     "name": "Jev-Agent-auto-orchestration contributors"
@@ -248,6 +248,84 @@
       "title": "Show the band above the prompt",
       "description": "One line above the prompt with the last decision in plain words, a numbers toggle and a hide button (/jao band shows it again), and a note under each Agent call's row saying what the router did to it",
       "default": true
+    },
+    "renderEnabled": {
+      "type": "boolean",
+      "title": "Render answers with Jev (/jao render)",
+      "description": "D-018 extension, off by default. Enables /jao render: the last assistant answer is cut into blocks by a parser, Jev picks the catalog component for each block that has a real alternative (callout, steps, key-value table, list), and a renderer lays it out as markdown, a self-contained HTML file, or the json-render-style spec. The words are never rewritten; a failed Jev call leaves the original markup. Sends the answer's block text to the Jev API and needs a TypeSafe key.",
+      "default": false
+    },
+    "renderMinConfidence": {
+      "type": "number",
+      "title": "Render: minimum confidence",
+      "description": "A block takes Jev's presentation only when Jev's confidence in that choice is at least this; otherwise it keeps the markup it came in.",
+      "default": 0.5
+    },
+    "renderMaxBlocks": {
+      "type": "number",
+      "title": "Render: blocks asked per answer",
+      "description": "At most this many blocks of an answer are put to Jev (one question each, one request); the rest keep their markup.",
+      "default": 24
+    },
+    "renderDir": {
+      "type": "string",
+      "title": "Render: HTML folder",
+      "description": "Where /jao render html writes its file; empty uses <config root>/jao/render.",
+      "default": ""
+    },
+    "backendEnabled": {
+      "type": "boolean",
+      "title": "Jev backend scaffold tool",
+      "description": "D-019 extension, off by default. Registers the jao_backend_scaffold tool and /jao backend: the model writes a JSON decision spec (Jev questions + routing rules from TypeSafe's patterns: noul screen, confidence routing, companion check, thresholds), the plugin validates it against a catalog and generates a dependency-free Node service with its tests. No model-written server code is run. The generated service sends each route's state fields to the Jev API when it runs.",
+      "default": false
+    },
+    "compactWithJev": {
+      "type": "boolean",
+      "title": "Compact context with Jev",
+      "description": "D-020 extension, off by default. Replaces the engine's summary when the conversation is compacted (/compact or the automatic threshold): every tool call and result is scored by Jev, stale ones are dropped or cut to their head, and everything kept stays verbatim — no rewriting, so file paths and exact errors survive. Falls back to the engine's summary on any failure or when too little is saved. Sends the whole conversation (tool results reduced to their sizes) to the Jev API on each compaction and needs a TypeSafe key.",
+      "default": false
+    },
+    "compactKeepThreshold": {
+      "type": "number",
+      "title": "Compaction: keep threshold",
+      "description": "A call or result is kept when Jev's probability that it is still needed reaches this. Higher drops more.",
+      "default": 0.5
+    },
+    "compactPreserveRecent": {
+      "type": "number",
+      "title": "Compaction: newest messages left alone",
+      "description": "The first message and this many of the newest are never touched.",
+      "default": 6
+    },
+    "compactMinReduction": {
+      "type": "number",
+      "title": "Compaction: minimum saving",
+      "description": "When the verdicts would shrink the conversation by less than this share, the engine's own summary runs instead.",
+      "default": 0.25
+    },
+    "compactMaxStateTokens": {
+      "type": "number",
+      "title": "Compaction: state size (tokens)",
+      "description": "Estimated size the conversation is shrunk to before it is shown to Jev (inputs cut, text folded); a conversation that cannot fit falls back to the engine.",
+      "default": 25000
+    },
+    "compactMaxRequestTokens": {
+      "type": "number",
+      "title": "Compaction: request size (tokens)",
+      "description": "Estimated size of one Jev request, state plus questions; the questions are split over parallel requests to stay under it.",
+      "default": 30000
+    },
+    "compactTruncateHead": {
+      "type": "number",
+      "title": "Compaction: head kept of a cut result",
+      "description": "Characters of a tool result kept when only its call is worth keeping.",
+      "default": 300
+    },
+    "extensionTimeoutMs": {
+      "type": "number",
+      "title": "Extensions: latency budget (ms)",
+      "description": "How long /jao render waits for Jev; compaction waits three times as long per request.",
+      "default": 8000
     }
   }
 }
